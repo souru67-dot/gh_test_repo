@@ -25,6 +25,19 @@ function home1(){
   for(const x of [colB[2],colB[3]])for(const y of [rowB[2],rowB[3]])plus(x,y,(x===colB[3]&&y===rowB[2])?ORANGE:'rgba(255,255,255,0.28)');
   // scale along the grid's right edge
   for(let y=rowB[1];y<=rowB[4];y+=46){const major=((y-rowB[1])/46)%4===0;g.fillStyle=major?'rgba(242,113,28,0.8)':'rgba(255,255,255,0.12)';g.fillRect(colB[4]-(major?18:10),y,major?18:10,2);}
+  // row 5 bay for the 4x1 widget: orange mounting brackets either side, a ruled
+  // baseline beneath — the widget brings its own pill, so no box is drawn
+  const bcy=BAR.y+BAR.h/2;
+  for(const x of [BAR.x-24,BAR.x+BAR.w+21]){
+    g.fillStyle=ORANGE;g.fillRect(x,bcy-58,3,116);
+    g.fillStyle='rgba(242,113,28,0.55)';g.fillRect(x-(x<720?0:9),bcy-58,12,3);g.fillRect(x-(x<720?0:9),bcy+55,12,3);
+  }
+  const by=BAR.y+BAR.h+22;
+  g.fillStyle='rgba(255,255,255,0.07)';g.fillRect(BAR.x,by,BAR.w,1.5);
+  for(let i=0;i<=24;i++){const x=BAR.x+i*BAR.w/24,m=i%6===0;g.fillStyle=m?'rgba(242,113,28,0.8)':'rgba(255,255,255,0.13)';g.fillRect(x-1,by,2,m?12:7);}
+  g.fillStyle=ORANGE;g.fillRect(BAR.x,by+30,10,10);
+  txt('SEARCH',BAR.x+20,by+35,{size:18,color:'#5e5e5e',spacing:4});
+  txt('4x1',BAR.x+BAR.w,by+35,{size:18,color:'#4e4e4e',align:'right',spacing:3});
   // dock: a hairline shelf with an orange index
   g.fillStyle='rgba(255,255,255,0.08)';g.fillRect(DOCK.x,DOCK.y,DOCK.w,1.5);
   g.fillStyle=ORANGE;g.fillRect(720-50,DOCK.y-1,100,4);

@@ -2,11 +2,13 @@
 // (1440 x 3128, from the user's screenshots), then mapped back into the 1440x3120 image
 // to undo the launcher's ~5% zoom.
 const W=1440,H=3120,ORANGE='#F2711C';
-const colX=[211,549,888,1227], rowY=[1162,1529,1897,2264];
+const colX=[212,551,889,1228], rowY=[1018,1359,1700,2042];   // layout of 2026-12 (bigger icons, 5 rows)
 const FOLDERS=[[0,0],[1,0],[2,0],[0,1],[0,2],[0,3]];
-const GRID={x0:42,x1:1396,y0:1000,y1:2489}, rowB=[1000,1387,1754,2122,2489], colB=[42,380,718,1057,1396];
-const WIDGET={x:50,y:252,w:1338,h:720};
-const DOCK={x:42,y:2712,w:1354,h:232,cy:2828};
+const rowB=[872,1222,1563,1904,2236], colB=[42,380,718,1057,1396];
+const WIDGET={x:50,y:214,w:1338,h:618};
+const DOCK={x:42,y:2690,w:1354,h:250,cy:2841};
+/** Row 5: a 4x1 widget (search bar) — its pill spans about this box. */
+const BAR={x:94,y:2262,w:1251,h:252};
 const LOCK={date:330,clockTop:430,clockBot:1024,base:2200,fp:[719,2384],sc:[[194,2931],[1246,2931]]};
 const c=document.getElementById('c'),g=c.getContext('2d');
 function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
