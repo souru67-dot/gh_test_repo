@@ -93,6 +93,12 @@ LED のドット表示を思わせる、道具のように端正なダッシュ�
 背面ディスプレイ用ミニアプリ「KOYOMI REAR」。左38%はカメラのため空ける。右側に、5×7丸ドットの大きな24時間時計(消灯ドットを薄く描くLED風)、その下に細線で区切って、左に日付「12.07 MON」(Doto フォント)・7×7ドットの天気アイコン+現在気温+最高/最低+降水確率・10ドットのバッテリーメーター、右に月カレンダー(今日は塗りの丸、土日は薄く、左右スワイプか‹ ›で月送り、月名タップで今月へ)。カレンダー以外をタップで「夜:背景#0E0E0E/文字#F2711C」と「橙:背景#E0773A/文字#141414」を切替え、localStorageに保存。天気は 1.固定値やサンプルの気温は絶対に書かない 2.navigator.geolocationで緯度経度を取得 3.APIキー不要のOpen-Meteo(api.open-meteo.com)にcurrent=temperature_2m,weather_code と daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max をfetch。30分ごとに更新、失敗時は保存値、無ければ「--°」。装飾は細い線と小さな正方形の印だけ。常時表示(AOD)中も更新し続けること:時刻は毎回new Date()から計算し、次の分までのsetTimeoutで更新、visibilitychange/pageshow/focusで即座に描き直す。AOD中は消灯ドットを描かず、焼き付き防止に1分ごと数pxずらす。
 ```
 
+## 英語・短縮版
+
+```
+Rear-display mini app "KOYOMI REAR". Keep the left 38% empty (camera). Right side: large 24h clock in 5x7 round dots (draw unlit dots faintly, LED style); below a thin rule, left column: date "12.07 MON" (Doto font), 7x7-dot weather icon + current temp + today's high/low + rain chance, 10-dot battery meter; right column: month calendar (today = filled circle, weekends dimmed; swipe left/right or tap < > to change month, tap month name to return). Tap outside the calendar to toggle themes "Night: bg #0E0E0E, text #F2711C" / "Ember: bg #E0773A, text #141414", saved in localStorage. Weather: 1) never hardcode sample temps; 2) get lat/lon via navigator.geolocation; 3) fetch keyless Open-Meteo (api.open-meteo.com) current=temperature_2m,weather_code & daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max; refresh every 30 min, on failure show cached values, else "--°". Keep updating in always-on display: compute time from new Date() each time, setTimeout to the next minute, redraw on visibilitychange/pageshow/focus; in AOD skip unlit dots and shift a few px each minute. Only thin rules and small squares as decoration.
+```
+
 ## うまくいかないときの追記例
 
 - 天気が出ない → 「位置情報の許可を求めるダイアログを出し、拒否された場合は『LOCATION OFF』と表示すること」
