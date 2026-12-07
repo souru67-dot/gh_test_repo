@@ -99,6 +99,42 @@ LED のドット表示を思わせる、道具のように端正なダッシュ�
 Rear-display mini app "KOYOMI REAR". Keep the left 38% empty (camera). Right side: large 24h clock in 5x7 round dots (draw unlit dots faintly, LED style); below a thin rule, left column: date "12.07 MON" (Doto font), 7x7-dot weather icon + current temp + today's high/low + rain chance, 10-dot battery meter; right column: month calendar (today = filled circle, weekends dimmed; swipe left/right or tap < > to change month, tap month name to return). Tap outside the calendar to toggle themes "Night: bg #0E0E0E, text #F2711C" / "Ember: bg #E0773A, text #141414", saved in localStorage. Weather: 1) never hardcode sample temps; 2) get lat/lon via navigator.geolocation; 3) fetch keyless Open-Meteo (api.open-meteo.com) current=temperature_2m,weather_code & daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max; refresh every 30 min, on failure show cached values, else "--°". Keep updating in always-on display: compute time from new Date() each time, setTimeout to the next minute, redraw on visibilitychange/pageshow/focus; in AOD skip unlit dots and shift a few px each minute. Only thin rules and small squares as decoration.
 ```
 
+## 短縮版 v2(配置バランス・視認性を改善)
+
+英語:
+
+```
+Rear-display mini app "KOYOMI REAR". Left 40% stays empty (camera). Content box: x 41-96%, y 7-93%. No frames, corner dots, theme labels or extra captions.
+TOP (y 7-36%): 24h clock HH:MM in 5x7 round dots, width = full content box, unlit dots faint (LED).
+Thin 1px rule at y 40%.
+BOTTOM (y 45-93%), two columns, no divider:
+- Left (x 41-64%): date "12.07 MON" (Doto, 6.5vh); below, 7x7-dot weather icon (10vh) + temp "16°" (9vh); then "H18° L9° ☂20%" (4vh); battery at bottom: 10 dots + "61%" (4vh).
+- Right (x 67-96%): month calendar, Sunday first "S M T W T F S" (3.2vh), dates 4.2vh, header "< DEC 2026 >" (4.2vh); today = filled circle; weekends 60% opacity; 6-week months shrink rows to fit. Swipe or tap < > to change month, tap month name for today.
+DATE MUST BE CORRECT: month = getMonth()+1, weekday from getDay(), English labels only.
+Min text 3.2vh, secondary text opacity >=0.6, everything inside the screen.
+Tap outside calendar: toggle Night (bg #0E0E0E / #F2711C) and Ember (bg #E0773A / #141414), save in localStorage.
+Weather: never hardcode values; navigator.geolocation lat/lon; fetch keyless api.open-meteo.com current=temperature_2m,weather_code, daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max, timezone=auto; refresh 30 min; on failure use cache, else hide the weather row and show "NO WEATHER" small.
+Battery: if navigator.getBattery is unavailable, hide the battery row (never show 0%).
+Keep updating in always-on display: time from new Date(), setTimeout to next minute, redraw on visibilitychange/pageshow/focus.
+```
+
+日本語:
+
+```
+背面ディスプレイ用ミニアプリ「KOYOMI REAR」。左40%はカメラのため空ける。内容は x41〜96%・y7〜93% に収める。枠線・四隅の点・テーマ名・補助ラベルは付けない。
+上段(y7〜36%):5×7丸ドットの24時間時計 HH:MM、幅は内容エリアいっぱい、消灯ドットは薄く(LED風)。
+y40%に1pxの細い横線。
+下段(y45〜93%)は左右2列、区切り線なし:
+・左(x41〜64%):日付「12.07 MON」(Doto、6.5vh)。その下に7×7ドットの天気アイコン(10vh)+気温「16°」(9vh)、次に「H18° L9° ☂20%」(4vh)、最下部にバッテリー:10ドット+「61%」(4vh)。
+・右(x67〜96%):月カレンダー、日曜始まり「S M T W T F S」(3.2vh)、日付4.2vh、見出し「< DEC 2026 >」(4.2vh)。今日は塗りの丸、土日は不透明度60%、6週の月は行を縮めて収める。スワイプか< >で月送り、月名タップで今月へ。
+日付は必ず正しく:月は getMonth()+1、曜日は getDay() から。表記は英語のみ。
+文字は最小3.2vh、補助文字の不透明度は0.6以上、すべて画面内に収める。
+カレンダー以外をタップで「夜:背景#0E0E0E/文字#F2711C」⇔「橙:背景#E0773A/文字#141414」、localStorageに保存。
+天気:固定値は絶対に書かない。navigator.geolocationで緯度経度を取得し、APIキー不要の api.open-meteo.com に current=temperature_2m,weather_code、daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max、timezone=auto をfetch。30分ごとに更新、失敗時は保存値、無ければ天気行を隠し小さく「NO WEATHER」。
+バッテリー:navigator.getBattery が使えなければバッテリー行ごと隠す(0%を出さない)。
+常時表示でも更新:時刻は毎回new Date()から、次の分までsetTimeout、visibilitychange/pageshow/focusで即描き直し。
+```
+
 ## うまくいかないときの追記例
 
 - 天気が出ない → 「位置情報の許可を求めるダイアログを出し、拒否された場合は『LOCATION OFF』と表示すること」
