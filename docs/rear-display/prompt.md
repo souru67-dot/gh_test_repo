@@ -135,6 +135,24 @@ y40%に1pxの細い横線。
 常時表示でも更新:時刻は毎回new Date()から、次の分までsetTimeout、visibilitychange/pageshow/focusで即描き直し。
 ```
 
+## v3: ドットをやめたミニマル版(日本語・短縮)
+
+見本: `v3_night.png` / `v3_ember.png`。天気は位置情報を使わず固定の緯度経度で取得(背面では位置情報の許可が出せず失敗しやすいため)。緯度経度は自分の地域に書き換える。
+
+```
+背面ディスプレイ用ミニアプリ「KOYOMI REAR」。常時表示でも上品で読みやすい、余白を活かしたミニマルなデザイン。ドット表現・枠線・装飾は使わない。左40%はカメラのため空け、内容は x41〜95%・y8〜92% に収める。
+文字:細めのサンセリフ(Inter/Roboto、無ければ端末標準)、数字は等幅(tabular-nums)。表記は英語。
+上段:左上に日付「TUE 08 DEC」(3.6vh・太め・字間広め)、右上に電池アイコン(細い枠+残量の塗り)と「61%」。その下に時刻「20:53」を特大で(30vh・細字300・字間を少し詰める、24時間表記)。
+y48%に細い横線(不透明度30%)。
+下段左(x41〜65%):線画の天気アイコン(晴/曇/雨/雪/雷、線幅細め)+気温「16°」(12vh・細字)、その下に「H 18° L 9°」「RAIN 20%」(3.6vh・補助色)。
+下段右(x67〜95%):月カレンダー、見出し「‹ DEC 2026 ›」、曜日「S M T W T F S」(2.9vh・補助色)、日付3.9vh、今日は塗りの丸、土日は補助色。6週の月は行を詰めて収める。スワイプか‹ ›で月送り、月名タップで今月へ。
+日付は必ず正しく:月は getMonth()+1、曜日は getDay()。
+色(カレンダー以外のタップで切替、localStorage保存):夜=背景#0E0E0E/文字#F2711C、橙=背景#E0773A/文字#141414。補助色は文字色の不透明度62%。
+天気:固定値の気温は絶対に書かない。位置情報は使わず、緯度35.69・経度139.69 を使う。fetch("https://api.open-meteo.com/v1/forecast?latitude=35.69&longitude=139.69&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1")。30分ごとに更新し、成功した値はlocalStorageに保存。失敗時は保存値、無ければ天気欄に小さく失敗理由(NETWORK / HTTP番号 / PARSE)を表示。
+電池:navigator.getBatteryが使えなければ電池表示を隠す。
+常時表示でも更新:時刻は毎回new Date()から計算、次の分までsetTimeout、visibilitychange/pageshow/focusで即描き直し。焼き付き防止に1分ごと全体を数pxずらす。
+```
+
 ## うまくいかないときの追記例
 
 - 天気が出ない → 「位置情報の許可を求めるダイアログを出し、拒否された場合は『LOCATION OFF』と表示すること」
