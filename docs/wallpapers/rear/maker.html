@@ -87,7 +87,6 @@ function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);
 function txt(c,t,x,y,size,col,align='left',weight=600,track=.16){c.save();c.font=`${weight} ${size}px Inter, system-ui, sans-serif`;c.fillStyle=col;c.textAlign=align;c.textBaseline='middle';if('letterSpacing' in c)c.letterSpacing=(size*track)+'px';c.fillText(t,x,y);c.restore();}
 function lPath(c,r){const x0=colB[0],x1=colB[3],x2=colB[1],y0=rowB[0],y1=rowB[1],y2=rowB[4];c.beginPath();c.moveTo(x0+r,y0);c.lineTo(x1-r,y0);c.arcTo(x1,y0,x1,y0+r,r);c.lineTo(x1,y1-r);c.arcTo(x1,y1,x1-r,y1,r);c.lineTo(x2+r,y1);c.arcTo(x2,y1,x2,y1+r,r);c.lineTo(x2,y2-r);c.arcTo(x2,y2,x2-r,y2,r);c.lineTo(x0+r,y2);c.arcTo(x0,y2,x0,y2-r,r);c.lineTo(x0,y0+r);c.arcTo(x0,y0,x0+r,y0,r);c.closePath();}
 function home(c,T){
-  txt(c,'KOYOMI',WIN.x+2,176,26,T.sub);
   c.fillStyle=T.line;c.fillRect(50,850,1340,2);                       // rule under the widget, as on the rear face
   lPath(c,44);c.fillStyle=T.tint;c.fill();c.strokeStyle=T.line;c.lineWidth=1.5;c.stroke();   // folder zone
   c.fillStyle=T.line;c.fillRect(BAR.x,BAR.y+BAR.h+22,BAR.w,2);       // under the 4x1 widget
@@ -114,7 +113,6 @@ function lock(c,T){
     c.fillStyle=`rgba(0,0,0,${S.dim})`;c.fillRect(WIN.x,WIN.y,WIN.w,WIN.h);
   }else{const gr=c.createLinearGradient(0,WIN.y,0,WIN.y+WIN.h);gr.addColorStop(0,T.tint);gr.addColorStop(1,T.line);c.fillStyle=gr;c.fillRect(WIN.x,WIN.y,WIN.w,WIN.h);}
   c.restore();
-  txt(c,'KOYOMI',WIN.x+2,WIN.y+WIN.h+52,26,T.sub);
   txt(c,S.cap,WIN.x+WIN.w,WIN.y+WIN.h+52,26,T.sub,'right',500,.12);
   c.fillStyle=T.line;c.fillRect(48,2215,1342,2);                       // where notifications stack from
   c.strokeStyle=T.line;c.lineWidth=2;c.beginPath();c.arc(719,2384,122,0,7);c.stroke();   // fingerprint
