@@ -67,7 +67,7 @@ input[type=text]{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-r
       <button class="btn main" id="save">PNGで保存(1440×3120)</button>
       <p class="msg" id="msg" role="status"></p>
       <img id="out" alt="保存用の画像" hidden>
-      <p class="note">位置は、壁紙を約1.05倍に拡大して表示する今の端末に合わせてあります。重ねて表示される枠は確認用で、保存される画像には入りません。</p>
+      <p class="note">位置は、壁紙を拡大せず等倍で表示する設定に合わせてあります。重ねて表示される枠は確認用で、保存される画像には入りません。</p>
     </div>
   </div>
 </div>
@@ -78,7 +78,7 @@ const W=1440,H=3120,ORANGE='#F2711C';
 const TH={night:{bg:'#0E0E0E',fg:'#F2711C',sub:'rgba(242,113,28,.62)',line:'rgba(242,113,28,.30)',tint:'rgba(242,113,28,.07)',dark:[14,14,14],light:[242,113,28]},
           ember:{bg:'#E0773A',fg:'#141414',sub:'rgba(20,20,20,.62)',line:'rgba(20,20,20,.25)',tint:'rgba(20,20,20,.07)',dark:[20,20,20],light:[245,214,190]}};
 // on-screen layout (from the device's screenshots), mapped back into the image
-const FIT=[0.94994,0,0,0.94994,36.46,59.45];
+const FIT=[0.99749,0,0,0.99749,1.78,0];
 const colX=[212,551,889,1228],rowY=[1018,1359,1700,2042],rowB=[872,1222,1563,1904,2236],colB=[42,380,718,1057,1396];
 const BAR={x:94,y:2262,w:1251,h:252},WIN={x:48,y:150,w:1342,h:1080};
 const S={mode:'lock',theme:'night',tone:'color',zoom:1,dim:.25,cap:'2026',ox:0,oy:0,img:null,proc:null,guide:true};
