@@ -67,7 +67,7 @@ input[type=text]{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-r
       <button class="btn main" id="save">PNGで保存(1440×3120)</button>
       <p class="msg" id="msg" role="status"></p>
       <img id="out" alt="保存用の画像" hidden>
-      <p class="note">位置は、壁紙を拡大せず等倍で表示する設定に合わせてあります。重ねて表示される枠は確認用で、保存される画像には入りません。</p>
+      <p class="note">位置は、今の端末で実際に表示された位置を測って合わせてあります。重ねて表示される枠は確認用で、保存される画像には入りません。</p>
     </div>
   </div>
 </div>
@@ -78,7 +78,7 @@ const W=1440,H=3120,ORANGE='#F2711C';
 const TH={night:{bg:'#0E0E0E',fg:'#F2711C',sub:'rgba(242,113,28,.62)',line:'rgba(242,113,28,.30)',tint:'rgba(242,113,28,.07)',dark:[14,14,14],light:[242,113,28]},
           ember:{bg:'#E0773A',fg:'#141414',sub:'rgba(20,20,20,.62)',line:'rgba(20,20,20,.25)',tint:'rgba(20,20,20,.07)',dark:[20,20,20],light:[245,214,190]}};
 // on-screen layout (from the device's screenshots), mapped back into the image
-const FIT=[0.99749,0,0,0.99749,1.78,0];
+const FIT=[1.04777,0,0,1.04777,-35.31,-59.66];
 const colX=[212,551,889,1228],rowY=[1018,1359,1700,2042],rowB=[872,1222,1563,1904,2236],colB=[42,380,718,1057,1396];
 const BAR={x:94,y:2262,w:1251,h:252},WIN={x:48,y:150,w:1342,h:1080};
 const S={mode:'lock',theme:'night',tone:'color',zoom:1,dim:.25,cap:'2026',ox:0,oy:0,img:null,proc:null,guide:true};
@@ -125,7 +125,7 @@ function guides(){
   og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,W,H);if(!S.guide)return;
   og.setTransform(...FIT);og.strokeStyle='rgba(255,255,255,.75)';og.fillStyle='rgba(255,255,255,.12)';og.lineWidth=3;og.setLineDash([14,10]);
   if(S.mode==='lock'){
-    og.save();og.font='300 300px Inter, system-ui, sans-serif';og.textAlign='center';og.fillStyle='rgba(255,255,255,.55)';og.fillText('23',719,720);og.fillText('46',719,1010);og.font='500 54px Inter, system-ui, sans-serif';og.fillText('日 12月13日',719,350);og.restore();
+    og.save();og.font='300 540px Inter, system-ui, sans-serif';og.textAlign='center';og.textBaseline='alphabetic';og.fillStyle='rgba(255,255,255,.55)';{const w=og.measureText('00:16').width,s=922/w;og.translate(719,813);og.scale(s,1);og.fillText('00:16',0,0);}og.restore();og.save();og.font='500 54px Inter, system-ui, sans-serif';og.textAlign='center';og.fillStyle='rgba(255,255,255,.55)';og.fillText('月 12月14日',719,345);og.restore();
     rr(og,48,1957,1342,255,48);og.fill();og.stroke();
     og.beginPath();og.arc(719,2384,60,0,7);og.stroke();
     for(const x of [194,1246]){og.beginPath();og.arc(x,2931,58,0,7);og.stroke();}
