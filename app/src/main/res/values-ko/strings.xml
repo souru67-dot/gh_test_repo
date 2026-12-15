@@ -53,7 +53,6 @@
     <string name="repeat">반복</string>
     <string name="memo">메모</string>
     <string name="ok">확인</string>
-    <string name="select_time">시간 선택</string>
     <string name="no_writable_calendar">쓰기 가능한 캘린더를 찾을 수 없습니다. 먼저 기기에 캘린더 계정을 추가하세요.</string>
     <string name="read_only">읽기 전용</string>
 
@@ -263,4 +262,11 @@
     <string name="settings_multi_day_bars_desc">여러 날 이어지는 일정을 날짜를 가로지르는 막대 하나로 표시합니다</string>
     <string name="settings_dynamic_color_desc">배경화면 색을 앱 색상으로 사용합니다(Android 12 이상)</string>
     <string name="settings_cat_widgets">위젯</string>
+    <string name="prev_month">이전 달</string>
+    <string name="next_month">다음 달</string>
+    <string name="quick_plus_week">1주 후</string>
+    <string name="duration_days">%d일</string>
+    <string name="duration_hours">%d시간</string>
+    <string name="duration_minutes">%d분</string>
+    <string name="duration_separator">" "</string>
 </resources>

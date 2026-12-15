@@ -53,7 +53,6 @@
     <string name="repeat">重复</string>
     <string name="memo">备注</string>
     <string name="ok">确定</string>
-    <string name="select_time">选择时间</string>
     <string name="no_writable_calendar">未找到可写入的日历。请先在设备上添加日历账号。</string>
     <string name="read_only">只读</string>
 
@@ -263,4 +262,11 @@
     <string name="settings_multi_day_bars_desc">跨多天的日程以一条横跨日期的色带显示</string>
     <string name="settings_dynamic_color_desc">使用壁纸颜色作为应用配色(Android 12 及以上)</string>
     <string name="settings_cat_widgets">小组件</string>
+    <string name="prev_month">上个月</string>
+    <string name="next_month">下个月</string>
+    <string name="quick_plus_week">1周后</string>
+    <string name="duration_days">%d天</string>
+    <string name="duration_hours">%d小时</string>
+    <string name="duration_minutes">%d分钟</string>
+    <string name="duration_separator">""</string>
 </resources>

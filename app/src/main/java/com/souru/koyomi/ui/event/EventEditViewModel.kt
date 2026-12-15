@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.souru.koyomi.KoyomiApplication
@@ -88,6 +90,10 @@ class EventEditViewModel(
 
     private val _uiState = MutableStateFlow(EditorUiState())
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
+
+    /** First day of the week for the inline date pickers. */
+    val weekStart: StateFlow<DayOfWeek> = settingsRepository.weekStart
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DayOfWeek.SUNDAY)
 
     /** BEGIN of the instance being edited; identifies the exception occurrence. */
     private var originalInstanceBegin: Long = -1L

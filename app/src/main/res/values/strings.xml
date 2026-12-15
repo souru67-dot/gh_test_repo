@@ -53,7 +53,6 @@
     <string name="repeat">Repeat</string>
     <string name="memo">Memo</string>
     <string name="ok">OK</string>
-    <string name="select_time">Select time</string>
     <string name="no_writable_calendar">No writable calendar was found. Add a calendar account to the device first.</string>
     <string name="read_only">Read-only</string>
 
@@ -263,4 +262,11 @@
     <string name="settings_multi_day_bars_desc">Events lasting several days run as one bar across the days</string>
     <string name="settings_dynamic_color_desc">Take the app colors from your wallpaper (Android 12+)</string>
     <string name="settings_cat_widgets">Widgets</string>
+    <string name="prev_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="quick_plus_week">In 1 week</string>
+    <string name="duration_days">%d d</string>
+    <string name="duration_hours">%d h</string>
+    <string name="duration_minutes">%d min</string>
+    <string name="duration_separator">" "</string>
 </resources>

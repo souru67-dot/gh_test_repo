@@ -1,6 +1,5 @@
 package com.souru.koyomi.ui.event
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,20 +42,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,13 +60,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.souru.koyomi.R
-import com.souru.koyomi.ui.common.KoyomiDatePickerDialog
 import com.souru.koyomi.util.RepeatFreq
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -82,6 +74,9 @@ fun EventEditScreen(onClose: () -> Unit) {
     val viewModel: EventEditViewModel = viewModel(factory = EventEditViewModel.Factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showScopeDialog by remember { mutableStateOf(false) }
+    val weekStart by viewModel.weekStart.collectAsStateWithLifecycle()
+    // The one inline date/time picker that is open, if any.
+    var openField by rememberSaveable { mutableStateOf<DtField?>(null) }
 
     LaunchedEffect(state.saved) {
         if (state.saved) onClose()
@@ -175,7 +170,13 @@ fun EventEditScreen(onClose: () -> Unit) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             if (state.mode == EditorMode.TASK) {
-                TaskFields(state = state, viewModel = viewModel)
+                TaskFields(
+                    state = state,
+                    viewModel = viewModel,
+                    weekStart = weekStart,
+                    openField = openField,
+                    onOpen = { openField = it },
+                )
                 Spacer(modifier = Modifier.height(24.dp))
                 return@Column
             }
@@ -200,20 +201,42 @@ fun EventEditScreen(onClose: () -> Unit) {
                         .weight(1f),
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                Switch(checked = state.allDay, onCheckedChange = viewModel::setAllDay)
+                Switch(
+                    checked = state.allDay,
+                    onCheckedChange = {
+                        viewModel.setAllDay(it)
+                        if (it && (openField == DtField.START_TIME || openField == DtField.END_TIME)) {
+                            openField = null
+                        }
+                    },
+                )
             }
 
             DateTimeRow(
                 label = stringResource(R.string.starts),
                 value = state.start,
                 showTime = !state.allDay,
+                dateField = DtField.START_DATE,
+                timeField = DtField.START_TIME,
+                open = openField,
+                onOpen = { openField = it },
+                weekStart = weekStart,
                 onChange = viewModel::setStart,
             )
+            val duration = java.time.Duration.between(state.start, state.end)
             DateTimeRow(
                 label = stringResource(R.string.ends),
                 value = state.end,
                 showTime = !state.allDay,
+                dateField = DtField.END_DATE,
+                timeField = DtField.END_TIME,
+                open = openField,
+                onOpen = { openField = it },
+                weekStart = weekStart,
                 onChange = viewModel::setEnd,
+                note = if (!state.allDay && !duration.isNegative) durationLabel(duration) else null,
+                minDate = state.start.toLocalDate(),
+                timeExtras = { DurationChips(start = state.start, onPick = viewModel::setEnd) },
             )
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -342,6 +365,10 @@ fun EventEditScreen(onClose: () -> Unit) {
             ) {
                 RepeatUntilRow(
                     until = state.repeat.until,
+                    start = state.start.toLocalDate(),
+                    weekStart = weekStart,
+                    open = openField == DtField.UNTIL,
+                    onOpen = { openField = if (it) DtField.UNTIL else null },
                     onChange = viewModel::setRepeatUntil,
                 )
             }
@@ -414,24 +441,20 @@ private fun WeekdayChipsRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RepeatUntilRow(
     until: LocalDate?,
+    start: LocalDate,
+    weekStart: java.time.DayOfWeek,
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
     onChange: (LocalDate?) -> Unit,
 ) {
-    var showPicker by remember { mutableStateOf(false) }
-    val locale = Locale.getDefault()
-    val formatter = remember(locale) {
-        DateTimeFormatter.ofPattern(
-            if (locale.language == "ja") "yyyy年M月d日" else "MMM d, yyyy",
-            locale,
-        )
-    }
+    val dateLabel = rememberDateLabelFormatter()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 56.dp, end = 20.dp),
+            .padding(start = 56.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -440,9 +463,10 @@ private fun RepeatUntilRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = { showPicker = true }) {
-            Text(until?.format(formatter) ?: stringResource(R.string.repeat_until_none))
-        }
+        ValueChip(
+            text = until?.let(dateLabel) ?: stringResource(R.string.repeat_until_none),
+            active = open,
+        ) { onOpen(!open) }
         if (until != null) {
             IconButton(onClick = { onChange(null) }) {
                 Icon(
@@ -453,39 +477,38 @@ private fun RepeatUntilRow(
             }
         }
     }
-
-    if (showPicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = (until ?: LocalDate.now().plusMonths(1))
-                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-        KoyomiDatePickerDialog(
-            state = pickerState,
-            onDismiss = { showPicker = false },
-            onConfirm = {
-                pickerState.selectedDateMillis?.let { millis ->
-                    onChange(
-                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate(),
-                    )
-                }
-                showPicker = false
+    InlinePanel(visible = open) {
+        com.souru.koyomi.ui.common.InlineMonthCalendar(
+            selected = until ?: start.plusMonths(1),
+            weekStart = weekStart,
+            minDate = start,
+            onSelect = { date ->
+                onChange(date)
+                onOpen(false)
             },
         )
     }
 }
 
 /** Task mode: date, optional time, color and notification. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TaskFields(state: EditorUiState, viewModel: EventEditViewModel) {
-    val context = LocalContext.current
-    var showTimePicker by remember { mutableStateOf(false) }
-
-    // Due date (reuses the date half of DateTimeRow).
+private fun TaskFields(
+    state: EditorUiState,
+    viewModel: EventEditViewModel,
+    weekStart: java.time.DayOfWeek,
+    openField: DtField?,
+    onOpen: (DtField?) -> Unit,
+) {
+    // Due date.
     DateTimeRow(
         label = stringResource(R.string.task_date),
         value = state.start,
         showTime = false,
+        dateField = DtField.TASK_DATE,
+        timeField = null,
+        open = openField,
+        onOpen = onOpen,
+        weekStart = weekStart,
         onChange = viewModel::setStart,
     )
 
@@ -493,7 +516,7 @@ private fun TaskFields(state: EditorUiState, viewModel: EventEditViewModel) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 2.dp),
+            .padding(start = 20.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -511,20 +534,29 @@ private fun TaskFields(state: EditorUiState, viewModel: EventEditViewModel) {
         )
         val taskTime = state.taskTime
         if (taskTime != null) {
-            TextButton(onClick = { showTimePicker = true }) {
-                Text(taskTime.format(com.souru.koyomi.util.rememberDeviceTimeFormatter()))
-            }
+            ValueChip(
+                text = taskTime.format(com.souru.koyomi.util.rememberDeviceTimeFormatter()),
+                active = openField == DtField.TASK_TIME,
+            ) { onOpen(if (openField == DtField.TASK_TIME) null else DtField.TASK_TIME) }
         }
         Switch(
             checked = state.taskTime != null,
             onCheckedChange = { enabled ->
                 if (enabled) {
                     viewModel.setTaskTime(java.time.LocalTime.of(9, 0))
-                    showTimePicker = true
+                    onOpen(DtField.TASK_TIME)
                 } else {
                     viewModel.setTaskTime(null)
+                    if (openField == DtField.TASK_TIME) onOpen(null)
                 }
             },
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+    InlinePanel(visible = state.taskTime != null && openField == DtField.TASK_TIME) {
+        TaskTimeWheel(
+            time = state.taskTime ?: java.time.LocalTime.of(9, 0),
+            onChange = viewModel::setTaskTime,
         )
     }
 
@@ -551,127 +583,6 @@ private fun TaskFields(state: EditorUiState, viewModel: EventEditViewModel) {
                 },
             )
         }
-    }
-
-    if (showTimePicker) {
-        val current = state.taskTime ?: java.time.LocalTime.of(9, 0)
-        val pickerState = rememberTimePickerState(
-            initialHour = current.hour,
-            initialMinute = current.minute,
-            is24Hour = DateFormat.is24HourFormat(context),
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text(stringResource(R.string.select_time)) },
-            text = { TimeInput(state = pickerState) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.setTaskTime(
-                            java.time.LocalTime.of(pickerState.hour, pickerState.minute),
-                        )
-                        showTimePicker = false
-                    },
-                ) { Text(stringResource(R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DateTimeRow(
-    label: String,
-    value: LocalDateTime,
-    showTime: Boolean,
-    onChange: (LocalDateTime) -> Unit,
-) {
-    val context = LocalContext.current
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    val locale = Locale.getDefault()
-    val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern(
-            if (locale.language == "ja") "yyyy年M月d日(EEE)" else "EEE, MMM d, yyyy",
-            locale,
-        )
-    }
-    val timeFormatter = com.souru.koyomi.util.rememberDeviceTimeFormatter()
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = { showDatePicker = true }) {
-            Text(value.toLocalDate().format(dateFormatter))
-        }
-        if (showTime) {
-            TextButton(onClick = { showTimePicker = true }) {
-                Text(value.toLocalTime().format(timeFormatter))
-            }
-        }
-    }
-
-    if (showDatePicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = value.toLocalDate()
-                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-        KoyomiDatePickerDialog(
-            state = pickerState,
-            onDismiss = { showDatePicker = false },
-            onConfirm = {
-                pickerState.selectedDateMillis?.let { millis ->
-                    val date = Instant.ofEpochMilli(millis)
-                        .atZone(ZoneOffset.UTC).toLocalDate()
-                    onChange(LocalDateTime.of(date, value.toLocalTime()))
-                }
-                showDatePicker = false
-            },
-        )
-    }
-
-    if (showTimePicker) {
-        val pickerState = rememberTimePickerState(
-            initialHour = value.hour,
-            initialMinute = value.minute,
-            is24Hour = DateFormat.is24HourFormat(context),
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text(stringResource(R.string.select_time)) },
-            text = { TimeInput(state = pickerState) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onChange(
-                            LocalDateTime.of(
-                                value.toLocalDate(),
-                                java.time.LocalTime.of(pickerState.hour, pickerState.minute),
-                            ),
-                        )
-                        showTimePicker = false
-                    },
-                ) { Text(stringResource(R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
     }
 }
 

@@ -53,7 +53,6 @@
     <string name="repeat">繰り返し</string>
     <string name="memo">メモ</string>
     <string name="ok">OK</string>
-    <string name="select_time">時刻を選択</string>
     <string name="no_writable_calendar">書き込み可能なカレンダーが見つかりません。端末にカレンダーアカウントを追加してください。</string>
     <string name="read_only">読み取り専用</string>
 
@@ -263,4 +262,11 @@
     <string name="settings_multi_day_bars_desc">2日以上続く予定を、日付をまたぐ1本の帯で表示します</string>
     <string name="settings_dynamic_color_desc">壁紙の色をアプリの配色に使います(Android 12以降)</string>
     <string name="settings_cat_widgets">ウィジェット</string>
+    <string name="prev_month">前の月</string>
+    <string name="next_month">次の月</string>
+    <string name="quick_plus_week">1週間後</string>
+    <string name="duration_days">%d日</string>
+    <string name="duration_hours">%d時間</string>
+    <string name="duration_minutes">%d分</string>
+    <string name="duration_separator">""</string>
 </resources>
