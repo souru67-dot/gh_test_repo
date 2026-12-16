@@ -271,4 +271,5 @@
     <string name="duration_separator">" "</string>
     <string name="drop_moved">Moved “%1$s” to %2$s</string>
     <string name="undo">Undo</string>
+    <string name="drop_copy_instead">Copy instead</string>
 </resources>

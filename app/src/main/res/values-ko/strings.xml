@@ -271,4 +271,5 @@
     <string name="duration_separator">" "</string>
     <string name="drop_moved">「%1$s」을(를) %2$s(으)로 옮겼습니다</string>
     <string name="undo">실행 취소</string>
+    <string name="drop_copy_instead">복제로 변경</string>
 </resources>

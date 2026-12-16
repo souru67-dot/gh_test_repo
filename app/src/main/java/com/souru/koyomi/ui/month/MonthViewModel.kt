@@ -208,6 +208,15 @@ class MonthViewModel(
         viewModelScope.launch { calendarRepository.moveEventByDays(event.eventId, -days) }
     }
 
+    /** "複製にする" on the drop notice: put the original back, then copy it to the drop day. */
+    fun turnMoveIntoCopy(event: EventInstance, days: Long) {
+        viewModelScope.launch {
+            if (!calendarRepository.moveEventByDays(event.eventId, -days)) return@launch
+            val created = calendarRepository.duplicateInstance(event, days)
+            if (created == null) _copyFailed.send(Unit)
+        }
+    }
+
     private val _copyFailed =
         kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.BUFFERED)
     /** Fires when a 複製 / drag & drop copy could not create the event. */

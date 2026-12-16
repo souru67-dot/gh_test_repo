@@ -136,6 +136,7 @@ fun MonthScreen(
     val dropMovedTemplate = stringResource(R.string.drop_moved)
     val untitledLabel = stringResource(R.string.untitled)
     val undoLabel = stringResource(R.string.undo)
+    val copyInsteadLabel = stringResource(R.string.drop_copy_instead)
     val dropDateFormatter = remember {
         java.time.format.DateTimeFormatter.ofPattern(
             if (java.util.Locale.getDefault().language == "ja") "M月d日(EEE)" else "EEE, MMM d",
@@ -163,14 +164,18 @@ fun MonthScreen(
                     // A newer drop replaces the previous notice instead of queueing behind it.
                     snackbarHostState.currentSnackbarData?.dismiss()
                     effectScope.launch {
-                        val result = snackbarHostState.showSnackbar(
+                        val visuals = DropMovedVisuals(
                             message = dropMovedTemplate.format(title, date),
                             actionLabel = undoLabel,
-                            withDismissAction = false,
-                            duration = androidx.compose.material3.SnackbarDuration.Long,
+                            copyLabel = copyInsteadLabel,
                         )
+                        val result = snackbarHostState.showSnackbar(visuals)
                         if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                            viewModel.undoMove(outcome.event, outcome.days)
+                            if (visuals.choseCopy) {
+                                viewModel.turnMoveIntoCopy(outcome.event, outcome.days)
+                            } else {
+                                viewModel.undoMove(outcome.event, outcome.days)
+                            }
                         }
                     }
                 }
@@ -303,7 +308,38 @@ fun MonthScreen(
 
     BottomSheetScaffold(
         scaffoldState = rememberBottomSheetScaffoldState(),
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            androidx.compose.material3.SnackbarHost(snackbarHostState) { data ->
+                val visuals = data.visuals
+                if (visuals is DropMovedVisuals) {
+                    // Two answers to a drop: make it a copy instead, or take it back.
+                    androidx.compose.material3.Snackbar(
+                        actionOnNewLine = true,
+                        action = {
+                            Row {
+                                TextButton(
+                                    onClick = {
+                                        visuals.choseCopy = true
+                                        data.performAction()
+                                    },
+                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                        contentColor = androidx.compose.material3.SnackbarDefaults.actionColor,
+                                    ),
+                                ) { Text(visuals.copyLabel) }
+                                TextButton(
+                                    onClick = { data.performAction() },
+                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                        contentColor = androidx.compose.material3.SnackbarDefaults.actionColor,
+                                    ),
+                                ) { Text(visuals.actionLabel) }
+                            }
+                        },
+                    ) { Text(visuals.message) }
+                } else {
+                    androidx.compose.material3.Snackbar(data)
+                }
+            }
+        },
         sheetPeekHeight = SheetPeekHeight,
         sheetDragHandle = {
             // Slim brand handle instead of the stock Material pill.
@@ -661,6 +697,18 @@ fun MonthScreen(
 private data class PendingDelete(val event: EventInstance, val isRecurring: Boolean)
 
 private data class PendingDrop(val event: EventInstance, val days: Long)
+
+/** The notice after a drag & drop move, with a second answer: "make it a copy". */
+private class DropMovedVisuals(
+    override val message: String,
+    override val actionLabel: String,
+    val copyLabel: String,
+) : androidx.compose.material3.SnackbarVisuals {
+    override val withDismissAction: Boolean = false
+    override val duration: androidx.compose.material3.SnackbarDuration =
+        androidx.compose.material3.SnackbarDuration.Long
+    var choseCopy: Boolean = false
+}
 
 /** Seamless vertically scrolling months (settings option). */
 @Composable
