@@ -205,13 +205,18 @@ internal fun customColorScheme(seedArgb: Int, darkTheme: Boolean): ColorScheme {
     return monoScheme(darkTheme, accent)
 }
 
-/** Sharper corners than stock Material — crisp, editorial. */
+/**
+ * Soft, modern corners that grow with the surface: small controls stay
+ * tight, while sheets and dialogs read as larger, softer objects (bigger
+ * surfaces, bigger radii). The tiny event chips in the month grid keep their
+ * own near-square corners so dense days stay crisp.
+ */
 val KoyomiShapes = Shapes(
-    extraSmall = RoundedCornerShape(2.dp),
-    small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(16.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
