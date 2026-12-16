@@ -243,8 +243,20 @@ class MonthViewModel(
         viewModelScope.launch { taskRepository.setDone(taskId, done) }
     }
 
-    fun deleteTask(taskId: Long) {
-        viewModelScope.launch { taskRepository.deleteTask(taskId) }
+    private val _deletedTasks =
+        kotlinx.coroutines.channels.Channel<com.souru.koyomi.data.task.Task>(kotlinx.coroutines.channels.Channel.BUFFERED)
+    /** A task that was just deleted, for the screen to offer an undo. */
+    val deletedTasks = _deletedTasks.receiveAsFlow()
+
+    fun deleteTask(task: com.souru.koyomi.data.task.Task) {
+        viewModelScope.launch {
+            taskRepository.deleteTask(task.id)
+            _deletedTasks.send(task)
+        }
+    }
+
+    fun restoreTask(task: com.souru.koyomi.data.task.Task) {
+        viewModelScope.launch { taskRepository.restoreTask(task) }
     }
 
     companion object {

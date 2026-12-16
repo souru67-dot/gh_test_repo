@@ -143,6 +143,12 @@ class TaskRepository(private val context: Context) {
         refreshWidgets()
     }
 
+    /** Undo of [deleteTask]: puts the task back (as a new row) with its reminder. */
+    suspend fun restoreTask(task: Task) {
+        val id = saveTask(task.copy(id = 0L))
+        if (task.done && id > 0) setDone(id, true)
+    }
+
     suspend fun deleteTask(taskId: Long) = withContext(Dispatchers.IO) {
         helper.writableDatabase.delete(TABLE, "_id = ?", arrayOf(taskId.toString()))
         cancelReminder(taskId)

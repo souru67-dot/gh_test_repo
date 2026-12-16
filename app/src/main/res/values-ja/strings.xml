@@ -272,4 +272,5 @@
     <string name="drop_moved">「%1$s」を%2$sに移動しました</string>
     <string name="undo">元に戻す</string>
     <string name="drop_copy_instead">複製にする</string>
+    <string name="task_deleted">「%1$s」を削除しました</string>
 </resources>

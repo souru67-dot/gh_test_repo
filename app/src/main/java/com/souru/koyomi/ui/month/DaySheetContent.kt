@@ -2,7 +2,6 @@ package com.souru.koyomi.ui.month
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -104,6 +102,7 @@ fun DaySheetContent(
     onEditTask: (Task) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = com.souru.koyomi.ui.common.rememberReduceMotion()
     AnimatedContent(
         targetState = detailInstance,
         label = "sheet",
@@ -111,18 +110,13 @@ fun DaySheetContent(
         // List -> detail pushes in from the right and goes back the same way,
         // on a critically damped spring (no overshoot, interruptible).
         transitionSpec = {
-            val slide = androidx.compose.animation.core.spring(
-                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                stiffness = 385f,
-                visibilityThreshold = androidx.compose.ui.unit.IntOffset.VisibilityThreshold,
-            )
-            val fade = androidx.compose.animation.core.spring<Float>(
-                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                stiffness = 385f,
-            )
+            val slide = com.souru.koyomi.ui.common.Motion.slide
+            val fade = com.souru.koyomi.ui.common.Motion.fade
             val opening = initialState == null && targetState != null
             val closing = initialState != null && targetState == null
             when {
+                reduceMotion -> fadeIn(com.souru.koyomi.ui.common.Motion.reducedFade)
+                    .togetherWith(fadeOut(com.souru.koyomi.ui.common.Motion.reducedFade))
                 opening -> (slideInHorizontally(slide) { it } + fadeIn(fade))
                     .togetherWith(slideOutHorizontally(slide) { -it / 4 } + fadeOut(fade))
                 closing -> (slideInHorizontally(slide) { -it / 4 } + fadeIn(fade))
@@ -310,7 +304,7 @@ private fun TaskRow(
             .padding(start = 8.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = task.done, onCheckedChange = { onToggle() })
+        com.souru.koyomi.ui.common.TaskCheck(checked = task.done, onToggle = onToggle)
         task.color?.let { colorInt ->
             Box(
                 modifier = Modifier

@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.souru.koyomi.R
+import com.souru.koyomi.ui.common.offerUndo
+import kotlinx.coroutines.launch
 import com.souru.koyomi.data.task.Task
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -63,8 +64,22 @@ fun TasksScreen(
 ) {
     val viewModel: TasksViewModel = viewModel(factory = TasksViewModel.Factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    val taskDeletedTemplate = stringResource(R.string.task_deleted)
+    val undoLabel = stringResource(R.string.undo)
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val effectScope = this
+        viewModel.deletedTasks.collect { task ->
+            effectScope.launch {
+                if (snackbarHostState.offerUndo(taskDeletedTemplate.format(task.title), undoLabel)) {
+                    viewModel.restoreTask(task)
+                }
+            }
+        }
+    }
 
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.tasks_list)) },
@@ -163,7 +178,7 @@ private fun LazyListScope.taskSection(
             task = task,
             showDate = showDate,
             onToggle = { viewModel.setDone(task.id, !task.done) },
-            onDelete = { viewModel.deleteTask(task.id) },
+            onDelete = { viewModel.deleteTask(task) },
             onEdit = { onEditTask(task.id) },
         )
     }
@@ -189,7 +204,7 @@ private fun TaskListRow(
             .padding(start = 8.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = task.done, onCheckedChange = { onToggle() })
+        com.souru.koyomi.ui.common.TaskCheck(checked = task.done, onToggle = onToggle)
         task.color?.let { colorInt ->
             Box(
                 modifier = Modifier

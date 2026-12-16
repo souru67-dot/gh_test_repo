@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
@@ -114,6 +116,33 @@ class EventDragState {
     var sourceDate by mutableStateOf<LocalDate?>(null)
     var position by mutableStateOf(Offset.Zero)
     internal var pointerId: PointerId? = null
+
+    /** Where the finger grabbed the chip, from the chip's top-left — kept for the whole drag. */
+    var grabOffset by mutableStateOf(Offset.Zero)
+
+    /** The chip's window top-left when it was picked up (the way home on a cancel). */
+    var originTopLeft by mutableStateOf(Offset.Zero)
+
+    /** The chip's width when picked up, so the floating copy keeps its size. */
+    var chipWidthPx by mutableStateOf(0)
+
+    /** After release: the floating chip finishing its motion (see [DragGhostLayer]). */
+    var landing by mutableStateOf<Landing?>(null)
+
+    /** The ghost's window top-left while dragging. */
+    val ghostTopLeft: Offset get() = position - grabOffset
+
+    /**
+     * [returnHome]: dropped nowhere useful, so it flies back to where it came
+     * from; otherwise it settles into the spot it was dropped on.
+     */
+    class Landing(
+        val event: EventInstance,
+        val fromTopLeft: Offset,
+        val toTopLeft: Offset,
+        val returnHome: Boolean,
+        val widthPx: Int,
+    )
 
     fun clear() {
         event = null
@@ -384,27 +413,6 @@ fun MonthGrid(
             }
         }
 
-        // Floating chip that follows the finger; drawn only by the grid the
-        // finger is currently over, so page flips hand the ghost over cleanly.
-        dragState.event?.let { event ->
-            val coords = gridCoords?.takeIf { it.isAttached }
-            val local = coords?.windowToLocal(dragState.position)
-            if (local != null &&
-                local.x in 0f..gridSize.width.toFloat() &&
-                local.y in 0f..gridSize.height.toFloat()
-            ) {
-                Box(
-                    modifier = Modifier.offset {
-                        IntOffset(
-                            (local.x - 40.dp.toPx()).roundToInt(),
-                            (local.y - 24.dp.toPx()).roundToInt(),
-                        )
-                    },
-                ) {
-                    DragGhostChip(event)
-                }
-            }
-        }
     }
 }
 
@@ -707,6 +715,10 @@ private fun DraggableEventChip(
                     press.consume()
                     haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                     dragState.position = chip.localToWindow(press.position)
+                    dragState.grabOffset = press.position
+                    dragState.originTopLeft = chip.localToWindow(Offset.Zero)
+                    dragState.chipWidthPx = chip.size.width
+                    dragState.landing = null
                     dragState.sourceDate = currentCellDate
                     dragState.pointerId = press.id
                     dragState.event = event
@@ -758,6 +770,108 @@ private fun EventChipBody(event: EventInstance, dimmed: Boolean, ghosted: Boolea
                 alpha = if (dimmed || ghosted) 0.55f else 0.92f,
             ),
         )
+    }
+}
+
+/**
+ * The floating chip, drawn once over the whole month area (window
+ * coordinates), so it survives page flips and can finish its motion after the
+ * finger lifts:
+ *  - pick-up: it lifts (slightly larger, with a shadow) right under the finger,
+ *    at the exact point it was grabbed;
+ *  - drop on another day: it settles in place and fades into the moved event;
+ *  - drop on nothing / the same day: it springs back to where it came from.
+ * All on critically damped springs; with system animations off it just ends.
+ */
+@Composable
+fun DragGhostLayer(dragState: EventDragState, modifier: Modifier = Modifier) {
+    var layerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val reduceMotion = com.souru.koyomi.ui.common.rememberReduceMotion()
+    Box(modifier = modifier.onGloballyPositioned { layerCoords = it }) {
+        val coords = layerCoords?.takeIf { it.isAttached } ?: return@Box
+        val density = LocalDensity.current
+        val dragging = dragState.event
+        if (dragging != null) {
+            val lift = remember(dragging) { androidx.compose.animation.core.Animatable(if (reduceMotion) 1f else 0f) }
+            androidx.compose.runtime.LaunchedEffect(dragging) {
+                lift.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 700f))
+            }
+            val local = coords.windowToLocal(dragState.ghostTopLeft)
+            GhostAt(
+                event = dragging,
+                topLeft = local,
+                widthPx = dragState.chipWidthPx,
+                scale = 1f + 0.06f * lift.value,
+                elevation = with(density) { (8.dp * lift.value).toPx() },
+                alpha = 1f,
+                pivot = dragState.grabOffset,
+            )
+        }
+        val landing = dragState.landing
+        if (landing != null && dragging == null) {
+            androidx.compose.runtime.key(landing) {
+                val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    if (!reduceMotion) {
+                        progress.animateTo(
+                            1f,
+                            androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 385f),
+                        )
+                    }
+                    if (dragState.landing === landing) dragState.landing = null
+                }
+                val p = progress.value
+                val from = coords.windowToLocal(landing.fromTopLeft)
+                val to = coords.windowToLocal(landing.toTopLeft)
+                GhostAt(
+                    event = landing.event,
+                    topLeft = from + (to - from) * p,
+                    widthPx = landing.widthPx,
+                    scale = if (landing.returnHome) 1.06f - 0.06f * p else 1.06f - 0.16f * p,
+                    elevation = with(density) { (8.dp * (1f - p)).toPx() },
+                    // Home: stay solid until it arrives, then hand over to the real chip.
+                    alpha = if (landing.returnHome) 1f - p * p * p else 1f - p,
+                    pivot = Offset.Zero,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GhostAt(
+    event: EventInstance,
+    topLeft: Offset,
+    widthPx: Int,
+    scale: Float,
+    elevation: Float,
+    alpha: Float,
+    pivot: Offset,
+) {
+    val density = LocalDensity.current
+    val minWidth = with(density) { widthPx.toDp() }
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()) }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
+                shadowElevation = elevation
+                shape = RoundedCornerShape(6.dp)
+                clip = false
+                transformOrigin = if (size.width > 0f && size.height > 0f) {
+                    androidx.compose.ui.graphics.TransformOrigin(
+                        (pivot.x / size.width).coerceIn(0f, 1f),
+                        (pivot.y / size.height).coerceIn(0f, 1f),
+                    )
+                } else {
+                    androidx.compose.ui.graphics.TransformOrigin.Center
+                }
+            }
+            .widthIn(min = minWidth),
+    ) {
+        DragGhostChip(event)
     }
 }
 

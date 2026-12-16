@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +66,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.souru.koyomi.R
+import com.souru.koyomi.ui.common.offerUndo
 import com.souru.koyomi.data.model.EventDetails
 import com.souru.koyomi.data.model.EventInstance
 import com.souru.koyomi.ui.common.KoyomiDatePickerDialog
@@ -118,6 +120,10 @@ fun MonthScreen(
     val showMoonAge by viewModel.showMoonAge.collectAsStateWithLifecycle()
     val useJapaneseEra by viewModel.useJapaneseEra.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val reduceMotion = com.souru.koyomi.ui.common.rememberReduceMotion()
+    val jumpFade = remember { androidx.compose.animation.core.Animatable(1f) }
+    val jumpShift = remember { androidx.compose.animation.core.Animatable(0f) }
+    val jumpDistancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 32.dp.toPx() }
     val context = LocalContext.current
 
     var detailInstance by remember { mutableStateOf<EventInstance?>(null) }
@@ -137,6 +143,17 @@ fun MonthScreen(
     val untitledLabel = stringResource(R.string.untitled)
     val undoLabel = stringResource(R.string.undo)
     val copyInsteadLabel = stringResource(R.string.drop_copy_instead)
+    val taskDeletedTemplate = stringResource(R.string.task_deleted)
+    LaunchedEffect(Unit) {
+        val effectScope = this
+        viewModel.deletedTasks.collect { task ->
+            effectScope.launch {
+                if (snackbarHostState.offerUndo(taskDeletedTemplate.format(task.title), undoLabel)) {
+                    viewModel.restoreTask(task)
+                }
+            }
+        }
+    }
     val dropDateFormatter = remember {
         java.time.format.DateTimeFormatter.ofPattern(
             if (java.util.Locale.getDefault().language == "ja") "M月d日(EEE)" else "EEE, MMM d",
@@ -207,6 +224,17 @@ fun MonthScreen(
         { event, source, at ->
             val target = dropResolvers.values.firstNotNullOfOrNull { it(at) }
             val days = target?.let { java.time.temporal.ChronoUnit.DAYS.between(source, it) } ?: 0L
+            val lands = days != 0L && isPremium
+            // The floating chip finishes the gesture: it settles where it was
+            // dropped, or flies back home when the drop did nothing.
+            val here = at - dragState.grabOffset
+            dragState.landing = EventDragState.Landing(
+                event = event,
+                fromTopLeft = here,
+                toTopLeft = if (lands) here else dragState.originTopLeft,
+                returnHome = !lands,
+                widthPx = dragState.chipWidthPx,
+            )
             if (days != 0L) premiumOr { viewModel.dropEvent(event, days) }
         }
     var monthsCoords by remember {
@@ -277,17 +305,23 @@ fun MonthScreen(
 
     suspend fun scrollToMonth(month: YearMonth) {
         val page = MonthPages.pageOf(month)
-        if (verticalScroll) {
-            if (abs(listState.firstVisibleItemIndex - page) <= 3) {
-                listState.animateScrollToItem(page)
-            } else {
-                listState.scrollToItem(page)
-            }
+        val current = if (verticalScroll) listState.firstVisibleItemIndex else pagerState.currentPage
+        if (abs(current - page) <= 3) {
+            if (verticalScroll) listState.animateScrollToItem(page) else pagerState.animateScrollToPage(page)
         } else {
-            if (abs(pagerState.currentPage - page) <= 3) {
-                pagerState.animateScrollToPage(page)
-            } else {
-                pagerState.scrollToPage(page)
+            // A far jump doesn't scroll past dozens of months; the view fades
+            // out, swaps, and comes back in from the direction of travel.
+            val forward = page > current
+            if (!reduceMotion) {
+                jumpFade.animateTo(0f, androidx.compose.animation.core.tween(durationMillis = 90))
+            }
+            if (verticalScroll) listState.scrollToItem(page) else pagerState.scrollToPage(page)
+            if (!reduceMotion) {
+                jumpShift.snapTo(if (forward) jumpDistancePx else -jumpDistancePx)
+                kotlinx.coroutines.coroutineScope {
+                    launch { jumpShift.animateTo(0f, com.souru.koyomi.ui.common.Motion.spring()) }
+                    launch { jumpFade.animateTo(1f, com.souru.koyomi.ui.common.Motion.spring()) }
+                }
             }
         }
     }
@@ -443,7 +477,7 @@ fun MonthScreen(
                 },
                 onAddTask = { title -> viewModel.addTask(title, selectedDate) },
                 onToggleTask = { task -> viewModel.setTaskDone(task.id, !task.done) },
-                onDeleteTask = { task -> viewModel.deleteTask(task.id) },
+                onDeleteTask = { task -> viewModel.deleteTask(task) },
                 onEditTask = { task ->
                     closeDetail()
                     onEditTask(task.id)
@@ -488,6 +522,14 @@ fun MonthScreen(
                 showWeekNumbers = showWeekNumbers,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = jumpFade.value
+                        if (verticalScroll) translationY = jumpShift.value else translationX = jumpShift.value
+                    },
+            ) {
             if (verticalScroll) {
                 VerticalMonthList(
                     listState = listState,
@@ -555,6 +597,8 @@ fun MonthScreen(
                             .padding(horizontal = 4.dp),
                     )
                 }
+            }
+            DragGhostLayer(dragState = dragState, modifier = Modifier.fillMaxSize())
             }
         }
     }

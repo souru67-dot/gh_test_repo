@@ -2,9 +2,6 @@ package com.souru.koyomi.ui
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -16,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.unit.IntOffset
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -24,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.souru.koyomi.KoyomiApplication
+import com.souru.koyomi.ui.common.Motion
 import com.souru.koyomi.ui.event.EventEditScreen
 import com.souru.koyomi.ui.month.MonthScreen
 import com.souru.koyomi.ui.onboarding.OnboardingScreen
@@ -86,11 +83,13 @@ fun AppNavHost(
         }
     }
 
+    val reduceMotion = com.souru.koyomi.ui.common.rememberReduceMotion()
     NavHost(
         navController = navController,
         startDestination = startDestination,
         enterTransition = {
             when {
+                reduceMotion -> fadeIn(Motion.reducedFade)
                 initialState.isOnboarding -> fadeIn(fadeSpring)
                 targetState.isEditor -> slideInVertically(slideSpring) { it }
                 else -> slideInHorizontally(slideSpring) { it }
@@ -98,6 +97,7 @@ fun AppNavHost(
         },
         exitTransition = {
             when {
+                reduceMotion -> fadeOut(Motion.reducedFade)
                 initialState.isOnboarding -> fadeOut(fadeSpring)
                 // The editor rises over the screen it came from; that screen stays put.
                 targetState.isEditor -> ExitTransition.KeepUntilTransitionsFinished
@@ -105,7 +105,9 @@ fun AppNavHost(
             }
         },
         popEnterTransition = {
-            if (initialState.isEditor) {
+            if (reduceMotion) {
+                fadeIn(Motion.reducedFade)
+            } else if (initialState.isEditor) {
                 EnterTransition.None
             } else {
                 slideInHorizontally(slideSpring) { -it / 4 } + fadeIn(fadeSpring, initialAlpha = 0.6f)
@@ -113,7 +115,9 @@ fun AppNavHost(
         },
         popExitTransition = {
             // Leave the way it came: the editor back down, pushed screens back to the right.
-            if (initialState.isEditor) {
+            if (reduceMotion) {
+                fadeOut(Motion.reducedFade)
+            } else if (initialState.isEditor) {
                 slideOutVertically(slideSpring) { it }
             } else {
                 slideOutHorizontally(slideSpring) { it }
@@ -236,16 +240,8 @@ fun AppNavHost(
  * library's 700 ms cross-fade, so it starts at once and can be interrupted —
  * including by the predictive back gesture, which scrubs these same paths.
  */
-private const val TRANSITION_STIFFNESS = 385f // (2π / 0.32 s)²
-private val slideSpring = spring(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = TRANSITION_STIFFNESS,
-    visibilityThreshold = IntOffset.VisibilityThreshold,
-)
-private val fadeSpring = spring<Float>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = TRANSITION_STIFFNESS,
-)
+private val slideSpring = Motion.slide
+private val fadeSpring = Motion.fade
 private val NavBackStackEntry.isEditor: Boolean
     get() = destination.route == Routes.EDITOR
 private val NavBackStackEntry.isOnboarding: Boolean
