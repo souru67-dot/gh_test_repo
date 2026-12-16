@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -153,7 +154,9 @@ fun EventEditScreen(onClose: () -> Unit) {
             }
             TextField(
                 value = state.title,
-                onValueChange = viewModel::setTitle,
+                // A title is one line of meaning, but long ones wrap so the
+                // whole thing stays readable; Enter never adds a line break.
+                onValueChange = { viewModel.setTitle(it.replace('\n', ' ')) },
                 placeholder = {
                     Text(
                         stringResource(R.string.title_hint),
@@ -161,7 +164,8 @@ fun EventEditScreen(onClose: () -> Unit) {
                     )
                 },
                 textStyle = MaterialTheme.typography.headlineSmall,
-                singleLine = true,
+                singleLine = false,
+                maxLines = 3,
                 colors = transparentTextFieldColors(),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -303,8 +307,11 @@ fun EventEditScreen(onClose: () -> Unit) {
             IconTextField(
                 icon = { Icon(Icons.Outlined.Place, null, Modifier.size(20.dp)) },
                 value = state.location,
-                onValueChange = viewModel::setLocation,
+                // Long venue names wrap instead of running off the edge.
+                onValueChange = { viewModel.setLocation(it.replace('\n', ' ')) },
                 placeholder = stringResource(R.string.location),
+                singleLine = false,
+                maxLines = 3,
             )
 
             // Event color (Google user palette or standard fallback)
@@ -633,6 +640,7 @@ private fun EventColorRow(
                 if (selected == null) {
                     Text(
                         stringResource(R.string.event_color_default),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
@@ -707,7 +715,9 @@ private fun PickerRow(
             .padding(horizontal = 20.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon()
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+        ) { icon() }
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
@@ -716,8 +726,24 @@ private fun PickerRow(
                 .weight(1f),
         )
         Column {
+            // Values stay neutral; colour is kept for what it means (the
+            // calendar's own colour, as a dot) and for the save action.
             TextButton(onClick = { expanded = true }) {
-                Text(text = value, color = valueTint ?: MaterialTheme.colorScheme.primary)
+                if (valueTint != null) {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(10.dp)
+                            .background(valueTint, androidx.compose.foundation.shape.CircleShape),
+                    )
+                }
+                Text(
+                    text = value,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 200.dp),
+                )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 menuContent { expanded = false }
@@ -733,6 +759,7 @@ private fun IconTextField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     singleLine: Boolean = true,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
 ) {
     Row(
         modifier = Modifier
@@ -740,12 +767,15 @@ private fun IconTextField(
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon()
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+        ) { icon() }
         TextField(
             value = value,
             onValueChange = onValueChange,
             placeholder = { Text(placeholder) },
             singleLine = singleLine,
+            maxLines = maxLines,
             colors = transparentTextFieldColors(),
             modifier = Modifier
                 .weight(1f)

@@ -194,14 +194,15 @@ private fun SettingsHome(ctx: SettingsContext, onOpen: (SettingsPage) -> Unit) {
                     if (s.verticalScroll) R.string.settings_vertical_scroll else R.string.month_paging_swipe,
                 ),
             ).joinToString("・")
-            SettingsPage.KOYOMI -> stringResource(
-                R.string.settings_koyomi_summary,
-                stringResource(holidayLabel(s.holidayCountry)),
-                listOf(
+            SettingsPage.KOYOMI -> {
+                val shown = listOf(
                     s.showRokuyo, s.showSolarTerms, s.showLuckyDays,
                     s.showLunarDate, s.showMoonAge, s.useJapaneseEra,
-                ).count { it },
-            )
+                ).count { it }
+                val holidays = stringResource(holidayLabel(s.holidayCountry))
+                // "0項目を表示" read like an error; with nothing extra on, just name the holidays.
+                if (shown == 0) holidays else stringResource(R.string.settings_koyomi_summary, holidays, shown)
+            }
             SettingsPage.APPEARANCE -> listOf(
                 if (s.dynamicColor) "Material You" else stringResource(packLabel(s.themePack)),
                 stringResource(themeModeLabel(s.themeMode)),
@@ -232,10 +233,12 @@ private fun CategoryRow(page: SettingsPage, summary: String, onClick: () -> Unit
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Quiet, neutral icons: the list reads as one calm column and the
+        // accent stays for what's actionable (premium, switches, save).
         Icon(
             page.icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(24.dp),
         )
         Column(

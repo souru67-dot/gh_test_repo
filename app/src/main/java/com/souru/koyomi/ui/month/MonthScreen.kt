@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.CalendarViewMonth
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.DropdownMenu
@@ -56,6 +55,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -915,11 +917,26 @@ private fun androidx.compose.foundation.layout.RowScope.MonthTopBarContent(
         )
     }
     IconButton(onClick = onTodayClick) {
-        Icon(
-            imageVector = Icons.Outlined.Today,
-            contentDescription = stringResource(R.string.back_to_today),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Says what it does: today's date, in a small page — not a generic glyph.
+        val todayLabel = stringResource(R.string.back_to_today)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(24.dp)
+                .border(
+                    1.5.dp,
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                    androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+                )
+                .semantics { contentDescription = todayLabel },
+        ) {
+            Text(
+                text = LocalDate.now().dayOfMonth.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     IconButton(onClick = { onViewMenuChange(true) }) {
         Icon(

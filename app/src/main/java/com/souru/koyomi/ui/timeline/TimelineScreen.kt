@@ -89,8 +89,18 @@ fun TimelineScreen(
                 WeekDayHeaderRow(days)
             }
             AllDayRow(days, state.eventsByDay, onEditEvent)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TimelineBody(days, state.eventsByDay, onEditEvent)
+            // Scroll edge, not a fixed rule: the line only appears once hours
+            // actually pass under the header.
+            val bodyScroll = rememberScrollState()
+            val edgeAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (bodyScroll.value > 0) 1f else 0f,
+                animationSpec = com.souru.koyomi.ui.common.Motion.fade,
+                label = "timeline-edge",
+            )
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = edgeAlpha),
+            )
+            TimelineBody(days, state.eventsByDay, onEditEvent, bodyScroll, compact = isWeek)
         }
     }
 }
@@ -218,12 +228,14 @@ private fun TimelineBody(
     days: List<LocalDate>,
     eventsByDay: Map<LocalDate, List<EventInstance>>,
     onEditEvent: (Long, Long, Long) -> Unit,
+    scrollState: androidx.compose.foundation.ScrollState,
+    compact: Boolean,
 ) {
     val zone = ZoneId.systemDefault()
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         // Hour gutter
         Column(modifier = Modifier.width(44.dp)) {
@@ -245,6 +257,7 @@ private fun TimelineBody(
                 events = eventsByDay[day].orEmpty().filter { !it.allDay },
                 zone = zone,
                 onEditEvent = onEditEvent,
+                compact = compact,
                 modifier = Modifier
                     .weight(1f)
                     .height(HourHeight * 24),
@@ -259,6 +272,7 @@ private fun DayTimelineColumn(
     events: List<EventInstance>,
     zone: ZoneId,
     onEditEvent: (Long, Long, Long) -> Unit,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier) {
@@ -304,6 +318,8 @@ private fun DayTimelineColumn(
             ) {
                 TimelineChip(
                     event = event,
+                    compact = compact,
+                    roomForDetails = heightMinutes >= 45,
                     modifier = Modifier
                         .fillMaxSize()
                         .clickable { onEditEvent(event.eventId, event.begin, event.end) },
@@ -354,24 +370,47 @@ private fun assignLanes(
 }
 
 @Composable
-private fun TimelineChip(event: EventInstance, modifier: Modifier = Modifier) {
+private fun TimelineChip(
+    event: EventInstance,
+    compact: Boolean,
+    roomForDetails: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val background = com.souru.koyomi.ui.month.eventColor(event)
     val textColor = if (background.luminance() > 0.5f) {
         Color.Black.copy(alpha = 0.8f)
     } else {
         Color.White
     }
-    Box(
-        modifier = modifier.background(background.copy(alpha = 0.92f), RoundedCornerShape(4.dp)),
+    val timeFormatter = com.souru.koyomi.util.rememberDeviceTimeFormatter()
+    val zone = ZoneId.systemDefault()
+    Column(
+        modifier = modifier
+            .background(background.copy(alpha = 0.92f), RoundedCornerShape(if (compact) 4.dp else 8.dp))
+            .padding(horizontal = if (compact) 4.dp else 10.dp, vertical = if (compact) 2.dp else 6.dp),
     ) {
         Text(
             text = event.title.ifBlank { stringResource(R.string.untitled) },
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
+            fontSize = if (compact) 10.sp else 13.sp,
+            lineHeight = if (compact) 12.sp else 16.sp,
+            fontWeight = if (compact) null else androidx.compose.ui.text.font.FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             color = textColor,
         )
+        // The day view has room to say when (and where) at a glance.
+        if (!compact && roomForDetails) {
+            val start = Instant.ofEpochMilli(event.begin).atZone(zone).toLocalTime().format(timeFormatter)
+            val end = Instant.ofEpochMilli(event.end).atZone(zone).toLocalTime().format(timeFormatter)
+            val place = event.location?.takeIf { it.isNotBlank() }
+            Text(
+                text = if (place != null) "$start–$end · $place" else "$start–$end",
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = textColor.copy(alpha = 0.8f),
+            )
+        }
     }
 }
