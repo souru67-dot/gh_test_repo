@@ -174,6 +174,40 @@ class MonthViewModel(
         viewModelScope.launch { calendarRepository.moveInstanceByDays(event, days) }
     }
 
+    /** Outcome of a drag & drop, for the screen to answer. */
+    sealed interface DropOutcome {
+        /** A one-off event was moved; offer undo. */
+        data class Moved(val event: EventInstance, val days: Long) : DropOutcome
+        /** A repeating event: ask whether to move or copy this occurrence. */
+        data class NeedsChoice(val event: EventInstance, val days: Long) : DropOutcome
+    }
+
+    private val _dropOutcomes =
+        kotlinx.coroutines.channels.Channel<DropOutcome>(kotlinx.coroutines.channels.Channel.BUFFERED)
+    val dropOutcomes = _dropOutcomes.receiveAsFlow()
+
+    /**
+     * Drag & drop. Forgiveness over confirmation: a one-off event moves the
+     * moment it is dropped, and the screen offers an undo. A repeating event
+     * still asks, because moving one occurrence splits it from its series.
+     */
+    fun dropEvent(event: EventInstance, days: Long) {
+        if (days == 0L) return
+        viewModelScope.launch {
+            val recurring = !calendarRepository.loadEventDetails(event.eventId)?.rrule.isNullOrBlank()
+            if (recurring) {
+                _dropOutcomes.send(DropOutcome.NeedsChoice(event, days))
+            } else if (calendarRepository.moveEventByDays(event.eventId, days)) {
+                _dropOutcomes.send(DropOutcome.Moved(event, days))
+            }
+        }
+    }
+
+    /** Undo of [dropEvent]'s move. */
+    fun undoMove(event: EventInstance, days: Long) {
+        viewModelScope.launch { calendarRepository.moveEventByDays(event.eventId, -days) }
+    }
+
     private val _copyFailed =
         kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.BUFFERED)
     /** Fires when a 複製 / drag & drop copy could not create the event. */

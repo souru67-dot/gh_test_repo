@@ -1,6 +1,13 @@
 package com.souru.koyomi.ui.month
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -101,6 +108,28 @@ fun DaySheetContent(
         targetState = detailInstance,
         label = "sheet",
         modifier = modifier,
+        // List -> detail pushes in from the right and goes back the same way,
+        // on a critically damped spring (no overshoot, interruptible).
+        transitionSpec = {
+            val slide = androidx.compose.animation.core.spring(
+                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                stiffness = 385f,
+                visibilityThreshold = androidx.compose.ui.unit.IntOffset.VisibilityThreshold,
+            )
+            val fade = androidx.compose.animation.core.spring<Float>(
+                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                stiffness = 385f,
+            )
+            val opening = initialState == null && targetState != null
+            val closing = initialState != null && targetState == null
+            when {
+                opening -> (slideInHorizontally(slide) { it } + fadeIn(fade))
+                    .togetherWith(slideOutHorizontally(slide) { -it / 4 } + fadeOut(fade))
+                closing -> (slideInHorizontally(slide) { -it / 4 } + fadeIn(fade))
+                    .togetherWith(slideOutHorizontally(slide) { it } + fadeOut(fade))
+                else -> fadeIn(fade).togetherWith(fadeOut(fade))
+            }.using(SizeTransform(clip = true))
+        },
     ) { shownDetail ->
         if (shownDetail == null) {
             DayEventList(

@@ -132,6 +132,51 @@ fun MonthScreen(
     LaunchedEffect(Unit) {
         viewModel.copyFailed.collect { snackbarHostState.showSnackbar(eventCreateFailedMsg) }
     }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dropMovedTemplate = stringResource(R.string.drop_moved)
+    val untitledLabel = stringResource(R.string.untitled)
+    val undoLabel = stringResource(R.string.undo)
+    val dropDateFormatter = remember {
+        java.time.format.DateTimeFormatter.ofPattern(
+            if (java.util.Locale.getDefault().language == "ja") "M月d日(EEE)" else "EEE, MMM d",
+            java.util.Locale.getDefault(),
+        )
+    }
+    LaunchedEffect(Unit) {
+        val effectScope = this
+        viewModel.dropOutcomes.collect { outcome ->
+            when (outcome) {
+                is MonthViewModel.DropOutcome.NeedsChoice ->
+                    pendingDrop = PendingDrop(outcome.event, outcome.days)
+                is MonthViewModel.DropOutcome.Moved -> {
+                    // The event lands where the finger let go: confirm with a
+                    // tick, and make the slip easy to take back.
+                    view.performHapticFeedback(
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            android.view.HapticFeedbackConstants.CONFIRM
+                        } else {
+                            android.view.HapticFeedbackConstants.VIRTUAL_KEY
+                        },
+                    )
+                    val title = outcome.event.title.ifBlank { untitledLabel }
+                    val date = outcome.event.startDate.plusDays(outcome.days).format(dropDateFormatter)
+                    // A newer drop replaces the previous notice instead of queueing behind it.
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    effectScope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = dropMovedTemplate.format(title, date),
+                            actionLabel = undoLabel,
+                            withDismissAction = false,
+                            duration = androidx.compose.material3.SnackbarDuration.Long,
+                        )
+                        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                            viewModel.undoMove(outcome.event, outcome.days)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshPermission()
@@ -157,7 +202,7 @@ fun MonthScreen(
         { event, source, at ->
             val target = dropResolvers.values.firstNotNullOfOrNull { it(at) }
             val days = target?.let { java.time.temporal.ChronoUnit.DAYS.between(source, it) } ?: 0L
-            if (days != 0L) premiumOr { pendingDrop = PendingDrop(event, days) }
+            if (days != 0L) premiumOr { viewModel.dropEvent(event, days) }
         }
     var monthsCoords by remember {
         mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)

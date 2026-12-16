@@ -269,4 +269,6 @@
     <string name="duration_hours">%d時間</string>
     <string name="duration_minutes">%d分</string>
     <string name="duration_separator">""</string>
+    <string name="drop_moved">「%1$s」を%2$sに移動しました</string>
+    <string name="undo">元に戻す</string>
 </resources>
