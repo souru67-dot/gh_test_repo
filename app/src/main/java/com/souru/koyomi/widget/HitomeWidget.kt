@@ -58,6 +58,7 @@ class HitomeWidget : GlanceAppWidget() {
     private class Snapshot(
         val month: MonthGridData,
         val today: WidgetDaySection,
+        val tasks: List<com.souru.koyomi.data.task.Task>,
         val weather: WeatherNow?,
         val look: WidgetLook,
         val premium: Boolean,
@@ -72,9 +73,16 @@ class HitomeWidget : GlanceAppWidget() {
                 WeatherNow(forecast, repo.place.first()?.name)
             }
         }.getOrNull()
+        val tasks = runCatching {
+            app.container.taskRepository
+                .loadTasksByDay(today.date, today.date.plusDays(1))[today.date]
+                .orEmpty()
+                .filter { !it.done }
+        }.getOrDefault(emptyList())
         return Snapshot(
             month = loadMonthGridData(context),
             today = today,
+            tasks = tasks,
             weather = weather,
             look = resolveWidgetLook(context, id),
             premium = isPremiumUnlocked(context),
@@ -87,7 +95,7 @@ class HitomeWidget : GlanceAppWidget() {
                 if (!s.premium) {
                     WidgetPremiumLock(context, s.look)
                 } else {
-                    Content(context, s.today, s.month, s.weather, s.look)
+                    Content(context, s.today, s.tasks, s.month, s.weather, s.look)
                 }
             }
         }
@@ -97,6 +105,7 @@ class HitomeWidget : GlanceAppWidget() {
     private fun Content(
         context: Context,
         today: WidgetDaySection,
+        tasks: List<com.souru.koyomi.data.task.Task>,
         month: MonthGridData,
         weather: WeatherNow?,
         look: WidgetLook,
@@ -137,6 +146,7 @@ class HitomeWidget : GlanceAppWidget() {
                 Agenda(
                     context = context,
                     today = today,
+                    tasks = tasks,
                     modifier = GlanceModifier
                         .defaultWeight()
                         .fillMaxHeight(),
@@ -175,9 +185,10 @@ class HitomeWidget : GlanceAppWidget() {
                 Text(
                     text = date.dayOfWeek.getDisplayName(JavaTextStyle.FULL, locale),
                     style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
+                        // Same header voice as 予定とタスク: the weekday carries the accent.
+                        color = GlanceTheme.colors.primary,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                     ),
                     maxLines = 1,
                 )
@@ -240,14 +251,26 @@ class HitomeWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Agenda(context: Context, today: WidgetDaySection, modifier: GlanceModifier) {
+    private fun Agenda(
+        context: Context,
+        today: WidgetDaySection,
+        tasks: List<com.souru.koyomi.data.task.Task>,
+        modifier: GlanceModifier,
+    ) {
         Column(modifier = modifier) {
             WidgetSectionLabel(
                 text = context.getString(R.string.back_to_today),
                 modifier = GlanceModifier.padding(bottom = 4.dp),
             )
-            LazyColumn(modifier = GlanceModifier.defaultWeight()) {
-                if (today.events.isEmpty()) {
+            // The list MUST be given a width: a collection left at
+            // wrap_content collapsed to zero width on some launchers
+            // (HyperOS), so today's events never appeared.
+            LazyColumn(
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight(),
+            ) {
+                if (today.events.isEmpty() && tasks.isEmpty()) {
                     item {
                         Text(
                             text = context.getString(R.string.no_events),
@@ -261,6 +284,9 @@ class HitomeWidget : GlanceAppWidget() {
                 } else {
                     items(today.events) { event ->
                         AgendaRow(context, today.date, event)
+                    }
+                    items(tasks) { task ->
+                        TaskRow(context, today.date, task)
                     }
                 }
             }
@@ -302,6 +328,37 @@ class HitomeWidget : GlanceAppWidget() {
                     maxLines = 1,
                 )
             }
+        }
+    }
+
+    /** Today's ToDo: tap the ring to complete it without opening the app. */
+    @Composable
+    private fun TaskRow(context: Context, date: LocalDate, task: com.souru.koyomi.data.task.Task) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .size(24.dp)
+                    .clickable(
+                        androidx.glance.appwidget.action.actionRunCallback<CompleteTaskAction>(
+                            androidx.glance.action.actionParametersOf(CompleteTaskAction.TaskId to task.id),
+                        ),
+                    ),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = "○",
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
+                )
+            }
+            Text(
+                text = task.title,
+                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp),
+                maxLines = 1,
+                modifier = GlanceModifier.clickable(actionStartActivity(openDayIntent(context, date))),
+            )
         }
     }
 }

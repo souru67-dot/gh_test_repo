@@ -330,19 +330,26 @@ fun GlanceMonthCalendar(
                 modifier = GlanceModifier.padding(start = 7.dp, top = 4.dp),
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
-            Text(
-                text = context.getString(R.string.back_to_today),
-                style = TextStyle(
-                    color = GlanceTheme.colors.onPrimary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
+            // "+" for a new event today — the same control as 予定とタスク.
+            // (A 今日 pill here only opened the app, which tapping any day does.)
+            Box(
                 modifier = GlanceModifier
+                    .size(if (compact) 24.dp else 28.dp)
                     .background(GlanceTheme.colors.primary)
-                    .cornerRadius(12.dp)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                    .clickable(actionStartActivity(openDayIntent(context, today))),
-            )
+                    .cornerRadius(if (compact) 12.dp else 14.dp)
+                    .clickable(actionStartActivity(newEventIntent(context, today))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "+",
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onPrimary,
+                        fontSize = if (compact) 15.sp else 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                    ),
+                )
+            }
         }
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             for (day in orderedWeekDays(data.weekStart)) {

@@ -56,6 +56,8 @@ const W={
   const h=el('div','display:flex;align-items:baseline;gap:16px;margin-bottom:26px');
   h.appendChild(el('div',`font-size:64px;font-weight:700;color:${c.ink};letter-spacing:-1px`,l.mon));
   h.appendChild(el('div',`font-size:28px;color:${c.sub}`,l.year));
+  h.appendChild(el('div','flex:1'));
+  h.appendChild(el('div',`align-self:center;width:58px;height:58px;border-radius:50%;background:${OR};color:#fff;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:500;line-height:1`,'+'));
   w.appendChild(h);w.appendChild(grid(c,l,{size:30,gap:10}));return w},
  today(c,l){ // 2x2 agenda: date header + scrolling events/tasks
   const w=el('div','display:flex;flex-direction:column;height:100%;padding:26px 22px 0 30px');
@@ -84,7 +86,7 @@ const W={
   const h=el('div','display:flex;align-items:center');
   h.appendChild(el('div',`font-size:84px;font-weight:700;color:${c.ink};line-height:1;letter-spacing:-2px`,TODAY));
   const hc=el('div','display:flex;flex-direction:column;margin-left:18px');
-  hc.appendChild(el('div',`font-size:28px;font-weight:500;color:${c.ink}`,l.dow));
+  hc.appendChild(el('div',`font-size:28px;font-weight:700;color:${OR}`,l.dow));
   hc.appendChild(el('div',`font-size:20px;color:${c.sub}`,l.ym));h.appendChild(hc);
   h.appendChild(el('div','flex:1'));
   const wx=el('div','display:flex;align-items:center;gap:12px');
