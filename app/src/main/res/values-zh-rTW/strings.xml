@@ -183,8 +183,8 @@
     <!-- Widgets -->
     <string name="widget_month_label">月曆</string>
     <string name="widget_month_description">一目了然的本月，活動以日曆顏色顯示。</string>
-    <string name="widget_today_label">今日活動</string>
-    <string name="widget_today_description">今天和明天的活動(含時間)。</string>
+    <string name="widget_today_label">行程與工作</string>
+    <string name="widget_today_description">今天的日期及行程、工作一覽，捲動可查看一週內的安排。</string>
     <string name="widget_himekuri_label">日曆頁 (2×2)</string>
     <string name="widget_himekuri_description">大字顯示今天日期，附國定假日和吉日。</string>
     <string name="widget_mini_month_label">迷你日曆 (2×2)</string>
@@ -273,4 +273,7 @@
     <string name="undo">復原</string>
     <string name="drop_copy_instead">改為複製</string>
     <string name="task_deleted">已刪除「%1$s」</string>
+    <string name="widget_add_event">新增行程</string>
+    <string name="widget_complete_task">標為完成</string>
+    <string name="widget_nothing_today">今天沒有行程</string>
 </resources>

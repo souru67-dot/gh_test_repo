@@ -64,6 +64,8 @@ private const val KEY_JUMP_EPOCH_DAY = "jump_epoch_day"
 fun AppNavHost(
     deepLinkEpochDay: Long?,
     onDeepLinkConsumed: () -> Unit,
+    newEventEpochDay: Long? = null,
+    onNewEventConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -229,6 +231,15 @@ fun AppNavHost(
         ) {
             EventEditScreen(onClose = { navController.popIfCurrent(Routes.EDITOR) })
         }
+    }
+
+    // Widget "+": straight into a new event for that day (once onboarding is done).
+    androidx.compose.runtime.LaunchedEffect(newEventEpochDay) {
+        val epochDay = newEventEpochDay ?: return@LaunchedEffect
+        if (navController.currentDestination?.route != Routes.ONBOARDING) {
+            navController.navigate(Routes.editorForNew(LocalDate.ofEpochDay(epochDay)))
+        }
+        onNewEventConsumed()
     }
 }
 

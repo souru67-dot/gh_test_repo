@@ -183,8 +183,8 @@
     <!-- Widgets -->
     <string name="widget_month_label">Month calendar</string>
     <string name="widget_month_description">This month at a glance, events tinted in their calendar colors.</string>
-    <string name="widget_today_label">Today\'s events</string>
-    <string name="widget_today_description">Today\'s and tomorrow\'s events with times.</string>
+    <string name="widget_today_label">Events &amp; tasks</string>
+    <string name="widget_today_description">Today’s date with your events and tasks. Scroll to see the rest of the week.</string>
     <string name="widget_himekuri_label">Daily page (2×2)</string>
     <string name="widget_himekuri_description">Today\'s date large, with the holiday or lucky day.</string>
     <string name="widget_mini_month_label">Mini calendar (2×2)</string>
@@ -273,4 +273,7 @@
     <string name="undo">Undo</string>
     <string name="drop_copy_instead">Copy instead</string>
     <string name="task_deleted">Deleted “%1$s”</string>
+    <string name="widget_add_event">New event</string>
+    <string name="widget_complete_task">Mark done</string>
+    <string name="widget_nothing_today">Nothing on today</string>
 </resources>

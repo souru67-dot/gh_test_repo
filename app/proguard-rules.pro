@@ -20,3 +20,6 @@
 # file name itself.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Glance runs widget ActionCallbacks by class name (the widget's ToDo ring).
+-keep class com.souru.koyomi.widget.CompleteTaskAction { <init>(); }

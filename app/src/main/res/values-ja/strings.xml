@@ -183,8 +183,8 @@
     <!-- Widgets -->
     <string name="widget_month_label">月カレンダー</string>
     <string name="widget_month_description">今月をひと目で。予定をカレンダーの色で表示します。</string>
-    <string name="widget_today_label">今日の予定</string>
-    <string name="widget_today_description">今日と明日の予定を時刻付きで一覧表示します。</string>
+    <string name="widget_today_label">予定とタスク</string>
+    <string name="widget_today_description">今日の日付と、予定・タスクを一覧。スクロールでこの先1週間も確認できます。</string>
     <string name="widget_himekuri_label">日めくり(2×2)</string>
     <string name="widget_himekuri_description">今日の日付を大きく。祝日・開運日・六曜もひと目で。</string>
     <string name="widget_mini_month_label">ミニカレンダー(2×2)</string>
@@ -273,4 +273,7 @@
     <string name="undo">元に戻す</string>
     <string name="drop_copy_instead">複製にする</string>
     <string name="task_deleted">「%1$s」を削除しました</string>
+    <string name="widget_add_event">予定を追加</string>
+    <string name="widget_complete_task">完了にする</string>
+    <string name="widget_nothing_today">今日の予定はありません</string>
 </resources>

@@ -17,3 +17,12 @@ fun openDayIntent(context: Context, date: LocalDate): Intent =
         putExtra(MainActivity.EXTRA_EPOCH_DAY, date.toEpochDay())
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
+
+/** Intent that opens the editor for a new event on [date] (the widget's "+"). */
+fun newEventIntent(context: Context, date: LocalDate): Intent =
+    Intent(context, MainActivity::class.java).apply {
+        action = Intent.ACTION_INSERT
+        data = Uri.parse("koyomi://new/${date.toEpochDay()}")
+        putExtra(MainActivity.EXTRA_NEW_EVENT_EPOCH_DAY, date.toEpochDay())
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }

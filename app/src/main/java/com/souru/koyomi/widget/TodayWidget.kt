@@ -9,28 +9,43 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import com.souru.koyomi.KoyomiApplication
 import com.souru.koyomi.R
 import com.souru.koyomi.data.model.EventInstance
+import com.souru.koyomi.data.task.Task
+import kotlinx.coroutines.flow.first
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
@@ -40,18 +55,28 @@ class TodayWidgetReceiver : KoyomiWidgetReceiver() {
 }
 
 /**
- * Today's agenda: a big date, remaining events with calendar-color bars, and
- * tomorrow's first event dimmed at the end. At 2x2 it degrades to a minimal
- * "date + next event" card.
+ * 予定とタスク — a Google-Calendar-style agenda that starts at 2x2.
+ *
+ * Header: today's date, weekday and month, plus a "+" that opens a new event.
+ * Below, a scrolling list: today's events still ahead and today's open
+ * ToDos (tap the ring to complete one), then the coming week's days that have
+ * anything on them, each under a quiet date heading. Narrow sizes stack the
+ * time under the title; wider ones put it in its own column.
  */
 class TodayWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(SIZE_MINI, SIZE_REGULAR),
+        setOf(SIZE_SMALL, SIZE_TALL, SIZE_WIDE),
+    )
+
+    private class Day(
+        val date: LocalDate,
+        val events: List<EventInstance>,
+        val tasks: List<Task>,
     )
 
     private class Snapshot(
-        val sections: List<WidgetDaySection>,
+        val days: List<Day>,
         val look: WidgetLook,
         val premium: Boolean,
     )
@@ -60,197 +85,322 @@ class TodayWidget : GlanceAppWidget() {
         provideFreshContent(
             load = {
                 Snapshot(
-                    sections = loadDaySections(context, days = 2),
+                    days = loadAgenda(context),
                     look = resolveWidgetLook(context, id),
                     premium = isPremiumUnlocked(context),
                 )
             },
         ) { s ->
             GlanceTheme(colors = widgetColors(s.look)) {
-                val size = LocalSize.current
                 if (!s.premium) {
                     WidgetPremiumLock(context, s.look)
-                } else if (size.width < 180.dp) {
-                    MiniContent(context, s.sections[0], s.look)
                 } else {
-                    FullContent(context, s.sections[0], s.sections[1], s.look)
+                    Agenda(context, s.days, s.look)
                 }
             }
         }
     }
 
-    /** Events still ahead of "now" (all-day events count all day). */
-    private fun remaining(events: List<EventInstance>): List<EventInstance> {
-        val now = System.currentTimeMillis()
-        return events.filter { it.allDay || it.end > now }
+    private suspend fun loadAgenda(context: Context): List<Day> {
+        val app = context.applicationContext as KoyomiApplication
+        val today = LocalDate.now()
+        val end = today.plusDays(AGENDA_DAYS.toLong())
+        val hidden = app.container.settingsRepository.hiddenCalendarIds.first()
+        val eventsByDay = app.container.calendarRepository.loadEventsByDay(today, end, hidden)
+        val tasksByDay = app.container.taskRepository.loadTasksByDay(today, end)
+        return (0 until AGENDA_DAYS).map { offset ->
+            val date = today.plusDays(offset.toLong())
+            Day(
+                date = date,
+                events = dropFinishedToday(eventsByDay[date].orEmpty(), date)
+                    .sortedWith(compareBy({ !it.allDay }, { it.begin })),
+                tasks = tasksByDay[date].orEmpty().filter { !it.done },
+            )
+        }
     }
 
     @Composable
-    private fun FullContent(
-        context: Context,
-        today: WidgetDaySection,
-        tomorrow: WidgetDaySection,
-        look: WidgetLook,
-    ) {
-        val remainingEvents = remaining(today.events)
+    private fun Agenda(context: Context, days: List<Day>, look: WidgetLook) {
+        val size = LocalSize.current
+        val wide = size.width >= 200.dp
+        val today = days.first()
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(widgetBackground(look))
-                .cornerRadius(28.dp)
-                // Whole-widget tap opens today; event rows (children) take
-                // priority and open their own day.
-                .clickable(actionStartActivity(openDayIntent(context, today.date)))
-                .padding(16.dp),
+                .cornerRadius(24.dp)
+                .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 4.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = today.date.dayOfMonth.toString(),
-                    style = TextStyle(
-                        color = GlanceTheme.colors.primary,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    modifier = GlanceModifier.clickable(
-                        actionStartActivity(openDayIntent(context, today.date)),
-                    ),
-                )
-                Column(modifier = GlanceModifier.padding(start = 12.dp)) {
-                    Text(
-                        text = monthAndWeekday(today.date),
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 11.sp,
-                        ),
-                    )
-                    Text(
-                        text = if (today.events.isEmpty()) {
-                            context.getString(R.string.no_events)
-                        } else {
-                            context.getString(R.string.events_count, today.events.size)
-                        },
-                        style = TextStyle(
-                            // 朱 when the day holds something — a quiet pulse.
-                            color = if (today.events.isEmpty()) {
-                                GlanceTheme.colors.onSurfaceVariant
-                            } else {
-                                GlanceTheme.colors.tertiary
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                }
-            }
-            Spacer(modifier = GlanceModifier.height(8.dp))
-            WidgetHairlineDivider()
-            Spacer(modifier = GlanceModifier.height(4.dp))
+            Header(context, today.date)
+            Spacer(modifier = GlanceModifier.height(6.dp))
             LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-                when {
-                    today.events.isEmpty() -> item {
-                        WidgetCenteredMessage(context.getString(R.string.no_events))
+                // Today first — always, even when it's empty.
+                if (today.events.isEmpty() && today.tasks.isEmpty()) {
+                    item { EmptyToday(context) }
+                } else {
+                    items(today.events) { event ->
+                        EventRow(context, today.date, event, wide)
                     }
-                    remainingEvents.isEmpty() -> item {
-                        WidgetCenteredMessage(context.getString(R.string.no_more_today))
-                    }
-                    else -> items(remainingEvents) { event ->
-                        WidgetEventRow(context, today.date, event)
+                    items(today.tasks) { task ->
+                        TaskRow(context, today.date, task, wide)
                     }
                 }
-                tomorrow.events.firstOrNull()?.let { first ->
+                // Then the rest of the week, only the days with something on.
+                for (day in days.drop(1)) {
+                    if (day.events.isEmpty() && day.tasks.isEmpty()) continue
                     item {
-                        WidgetEventRow(
-                            context = context,
-                            date = tomorrow.date,
-                            event = first,
-                            dimmed = true,
-                            timePrefix = context.getString(R.string.tomorrow_label),
-                        )
+                        DayHeading(context, day.date)
+                    }
+                    items(day.events) { event ->
+                        EventRow(context, day.date, event, wide)
+                    }
+                    items(day.tasks) { task ->
+                        TaskRow(context, day.date, task, wide)
                     }
                 }
+                item { Spacer(modifier = GlanceModifier.height(8.dp)) }
             }
         }
     }
 
+    /** Big date, weekday and month on the left; "+" (new event) on the right. */
     @Composable
-    private fun MiniContent(
-        context: Context,
-        today: WidgetDaySection,
-        look: WidgetLook,
-    ) {
-        val next = remaining(today.events).firstOrNull()
-        Column(
+    private fun Header(context: Context, date: LocalDate) {
+        val locale = Locale.getDefault()
+        Row(
             modifier = GlanceModifier
-                .fillMaxSize()
-                .background(widgetBackground(look))
-                .cornerRadius(28.dp)
-                .padding(12.dp)
-                .clickable(actionStartActivity(openDayIntent(context, today.date))),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxWidth()
+                .clickable(actionStartActivity(openDayIntent(context, date))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = today.date.dayOfMonth.toString(),
+                text = date.dayOfMonth.toString(),
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurface,
-                    fontSize = 36.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
                 ),
             )
-            Text(
-                text = monthAndWeekday(today.date),
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                ),
-            )
-            Spacer(modifier = GlanceModifier.height(6.dp))
-            if (next == null) {
+            Column(modifier = GlanceModifier.defaultWeight().padding(start = 8.dp)) {
                 Text(
-                    text = context.getString(R.string.no_events),
+                    text = date.dayOfWeek.getDisplayName(JavaTextStyle.FULL, locale),
+                    style = TextStyle(
+                        color = GlanceTheme.colors.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                )
+                Text(
+                    text = if (locale.language == "ja" || locale.language == "zh") {
+                        "${date.year}年${date.monthValue}月"
+                    } else {
+                        date.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+                    },
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
                         fontSize = 11.sp,
-                        textAlign = TextAlign.Center,
-                    ),
-                )
-            } else {
-                Text(
-                    text = formatWidgetTime(context, next),
-                    style = TextStyle(
-                        color = GlanceTheme.colors.primary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                    ),
-                )
-                Text(
-                    text = next.title.ifBlank { context.getString(R.string.untitled) },
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
                     ),
                     maxLines = 1,
                 )
             }
+            Box(
+                modifier = GlanceModifier
+                    .size(30.dp)
+                    .background(GlanceTheme.colors.primary)
+                    .cornerRadius(15.dp)
+                    .clickable(actionStartActivity(newEventIntent(context, date)))
+                    .semantics { contentDescription = context.getString(R.string.widget_add_event) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "+",
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                    ),
+                )
+            }
         }
     }
 
-    private fun monthAndWeekday(date: LocalDate): String {
+    @Composable
+    private fun EmptyToday(context: Context) {
+        Text(
+            text = context.getString(R.string.widget_nothing_today),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurfaceVariant,
+                fontSize = 12.sp,
+            ),
+            modifier = GlanceModifier.padding(top = 6.dp, bottom = 4.dp),
+        )
+    }
+
+    /** "明日 · 17日(木)" / "19日(土)" above a later day's items. */
+    @Composable
+    private fun DayHeading(context: Context, date: LocalDate) {
         val locale = Locale.getDefault()
-        val weekday = date.dayOfWeek.getDisplayName(JavaTextStyle.FULL, locale)
-        return if (locale.language == "ja") {
-            "${date.monthValue}月 · $weekday"
+        val weekday = date.dayOfWeek.getDisplayName(JavaTextStyle.SHORT, locale)
+        val day = if (locale.language == "ja" || locale.language == "zh") {
+            "${date.monthValue}/${date.dayOfMonth}($weekday)"
         } else {
-            "${date.format(DateTimeFormatter.ofPattern("MMMM", locale))} · $weekday"
+            "$weekday, ${date.format(DateTimeFormatter.ofPattern("MMM d", locale))}"
+        }
+        val label = if (date == LocalDate.now().plusDays(1)) {
+            "${context.getString(R.string.tomorrow_label)} · $day"
+        } else {
+            day
+        }
+        Text(
+            text = label,
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurfaceVariant,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .padding(top = 10.dp, bottom = 2.dp)
+                .clickable(actionStartActivity(openDayIntent(context, date))),
+        )
+    }
+
+    @Composable
+    private fun EventRow(context: Context, date: LocalDate, event: EventInstance, wide: Boolean) {
+        val title = event.title.ifBlank { context.getString(R.string.untitled) }
+        val time = timeRange(context, event)
+        Row(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .padding(vertical = 3.dp)
+                .clickable(actionStartActivity(openDayIntent(context, date))),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .size(width = 3.dp, height = if (wide) 20.dp else 30.dp)
+                    .background(eventColorProvider(event.color))
+                    .cornerRadius(2.dp),
+            ) {}
+            if (wide) {
+                Text(
+                    text = time,
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                    maxLines = 1,
+                    modifier = GlanceModifier.padding(start = 8.dp).width(76.dp),
+                )
+                Text(
+                    text = title,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                )
+            } else {
+                Column(modifier = GlanceModifier.padding(start = 8.dp)) {
+                    Text(
+                        text = title,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = time,
+                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+
+    /** A ToDo: tap the ring to complete it right from the home screen. */
+    @Composable
+    private fun TaskRow(context: Context, date: LocalDate, task: Task, wide: Boolean) {
+        val time = task.time?.let { com.souru.koyomi.util.deviceTimeFormatter(context).format(it) }
+        Row(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .padding(vertical = 1.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .size(26.dp)
+                    .clickable(
+                        actionRunCallback<CompleteTaskAction>(
+                            actionParametersOf(CompleteTaskAction.TaskId to task.id),
+                        ),
+                    )
+                    .semantics { contentDescription = context.getString(R.string.widget_complete_task) },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = "○",
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurfaceVariant,
+                        fontSize = 15.sp,
+                    ),
+                )
+            }
+            Text(
+                text = listOfNotNull(if (wide) null else time, task.title).joinToString("  "),
+                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
+                maxLines = 1,
+                modifier = GlanceModifier
+                    .defaultWeight()
+                    .clickable(actionStartActivity(openDayIntent(context, date))),
+            )
+            if (wide && time != null) {
+                Text(
+                    text = time,
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                    maxLines = 1,
+                    modifier = GlanceModifier.padding(start = 6.dp),
+                )
+            }
+        }
+    }
+
+    private fun timeRange(context: Context, event: EventInstance): String {
+        if (event.allDay) return context.getString(R.string.all_day)
+        val formatter = com.souru.koyomi.util.deviceTimeFormatter(context)
+        val zone = ZoneId.systemDefault()
+        val start = Instant.ofEpochMilli(event.begin).atZone(zone)
+        val end = Instant.ofEpochMilli(event.end).atZone(zone)
+        return if (start.toLocalDate() == end.toLocalDate()) {
+            "${formatter.format(start)}–${formatter.format(end)}"
+        } else {
+            formatter.format(start)
         }
     }
 
     private companion object {
-        val SIZE_MINI = DpSize(110.dp, 110.dp)
-        val SIZE_REGULAR = DpSize(250.dp, 120.dp)
+        /** Today plus the following six days. */
+        const val AGENDA_DAYS = 7
+        val SIZE_SMALL = DpSize(110.dp, 110.dp)
+        val SIZE_TALL = DpSize(110.dp, 220.dp)
+        val SIZE_WIDE = DpSize(250.dp, 110.dp)
+    }
+}
+
+/** The widget's ring: marks a ToDo done without opening the app. */
+class CompleteTaskAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = parameters[TaskId] ?: return
+        val app = context.applicationContext as KoyomiApplication
+        // setDone refreshes every widget once the change is saved.
+        app.container.taskRepository.setDone(id, true)
+    }
+
+    companion object {
+        val TaskId = ActionParameters.Key<Long>("koyomi_task_id")
     }
 }

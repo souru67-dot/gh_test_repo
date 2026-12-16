@@ -183,8 +183,8 @@
     <!-- Widgets -->
     <string name="widget_month_label">月历</string>
     <string name="widget_month_description">一目了然的本月，日程以日历颜色显示。</string>
-    <string name="widget_today_label">今日日程</string>
-    <string name="widget_today_description">今天和明天的日程(含时间)。</string>
+    <string name="widget_today_label">日程与任务</string>
+    <string name="widget_today_description">今天的日期及日程、任务一览，滚动可查看一周内的安排。</string>
     <string name="widget_himekuri_label">日历页 (2×2)</string>
     <string name="widget_himekuri_description">大号显示今天日期，附节假日和吉日。</string>
     <string name="widget_mini_month_label">迷你日历 (2×2)</string>
@@ -273,4 +273,7 @@
     <string name="undo">撤销</string>
     <string name="drop_copy_instead">改为复制</string>
     <string name="task_deleted">已删除“%1$s”</string>
+    <string name="widget_add_event">添加日程</string>
+    <string name="widget_complete_task">标为完成</string>
+    <string name="widget_nothing_today">今天没有日程</string>
 </resources>
