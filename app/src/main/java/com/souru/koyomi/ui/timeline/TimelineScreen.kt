@@ -212,6 +212,8 @@ private fun AllDayRow(
                 for (event in eventsByDay[day].orEmpty().filter { it.allDay }.take(3)) {
                     TimelineChip(
                         event = event,
+                        compact = true,
+                        roomForDetails = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 1.dp, vertical = 1.dp)
