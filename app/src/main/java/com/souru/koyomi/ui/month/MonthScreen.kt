@@ -69,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.souru.koyomi.R
 import com.souru.koyomi.ui.common.offerUndo
+import com.souru.koyomi.ui.common.showMessage
+import com.souru.koyomi.ui.common.showNotice
 import com.souru.koyomi.data.model.EventDetails
 import com.souru.koyomi.data.model.EventInstance
 import com.souru.koyomi.ui.common.KoyomiDatePickerDialog
@@ -138,7 +140,7 @@ fun MonthScreen(
 
     val eventCreateFailedMsg = stringResource(R.string.event_create_failed)
     LaunchedEffect(Unit) {
-        viewModel.copyFailed.collect { snackbarHostState.showSnackbar(eventCreateFailedMsg) }
+        viewModel.copyFailed.collect { snackbarHostState.showMessage(eventCreateFailedMsg) }
     }
     val view = androidx.compose.ui.platform.LocalView.current
     val dropMovedTemplate = stringResource(R.string.drop_moved)
@@ -183,14 +185,13 @@ fun MonthScreen(
                     // A newer drop replaces the previous notice instead of queueing behind it.
                     snackbarHostState.currentSnackbarData?.dismiss()
                     effectScope.launch {
-                        val visuals = DropMovedVisuals(
+                        val notice = com.souru.koyomi.ui.common.KoyomiNotice(
                             message = dropMovedTemplate.format(title, date),
                             actionLabel = undoLabel,
-                            copyLabel = copyInsteadLabel,
+                            secondaryLabel = copyInsteadLabel,
                         )
-                        val result = snackbarHostState.showSnackbar(visuals)
-                        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                            if (visuals.choseCopy) {
+                        if (snackbarHostState.showNotice(notice)) {
+                            if (notice.choseSecondary) {
                                 viewModel.turnMoveIntoCopy(outcome.event, outcome.days)
                             } else {
                                 viewModel.undoMove(outcome.event, outcome.days)
@@ -344,20 +345,7 @@ fun MonthScreen(
 
     BottomSheetScaffold(
         scaffoldState = rememberBottomSheetScaffoldState(),
-        snackbarHost = {
-            androidx.compose.material3.SnackbarHost(snackbarHostState) { data ->
-                val visuals = data.visuals
-                if (visuals is DropMovedVisuals) {
-                    // Two answers to a drop: make it a copy instead, or take it back.
-                    androidx.compose.material3.Snackbar(
-                        actionOnNewLine = true,
-                        action = {
-                            Row {
-                                TextButton(
-                                    onClick = {
-                                        visuals.choseCopy = true
-                                        data.performAction()
-                                    },
+        snackbarHost = { com.souru.koyomi.ui.common.KoyomiSnackbarHost(snackbarHostState) },
                                     colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
                                         contentColor = androidx.compose.material3.SnackbarDefaults.actionColor,
                                     ),
@@ -744,17 +732,6 @@ private data class PendingDelete(val event: EventInstance, val isRecurring: Bool
 
 private data class PendingDrop(val event: EventInstance, val days: Long)
 
-/** The notice after a drag & drop move, with a second answer: "make it a copy". */
-private class DropMovedVisuals(
-    override val message: String,
-    override val actionLabel: String,
-    val copyLabel: String,
-) : androidx.compose.material3.SnackbarVisuals {
-    override val withDismissAction: Boolean = false
-    override val duration: androidx.compose.material3.SnackbarDuration =
-        androidx.compose.material3.SnackbarDuration.Long
-    var choseCopy: Boolean = false
-}
 
 /** Seamless vertically scrolling months (settings option). */
 @Composable

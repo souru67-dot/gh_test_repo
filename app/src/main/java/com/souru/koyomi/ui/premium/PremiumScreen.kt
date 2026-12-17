@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.souru.koyomi.BuildConfig
 import com.souru.koyomi.KoyomiApplication
 import com.souru.koyomi.R
+import com.souru.koyomi.ui.common.showMessage
 import com.souru.koyomi.data.billing.BillingEvent
 import kotlinx.coroutines.launch
 
@@ -62,12 +63,12 @@ fun PremiumScreen(onBack: () -> Unit) {
                 BillingEvent.PURCHASED -> R.string.billing_purchased
                 BillingEvent.ERROR -> R.string.billing_error
             }
-            snackbarHostState.showSnackbar(context.getString(message))
+            snackbarHostState.showMessage(context.getString(message))
         }
     }
 
     Scaffold(
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
+        snackbarHost = { com.souru.koyomi.ui.common.KoyomiSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.premium_title)) },

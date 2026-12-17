@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.souru.koyomi.BuildConfig
 import com.souru.koyomi.R
+import com.souru.koyomi.ui.common.showMessage
 import com.souru.koyomi.data.ThemeMode
 import com.souru.koyomi.data.ThemePack
 import com.souru.koyomi.data.holiday.HolidayCountry
@@ -106,7 +107,7 @@ fun SettingsScreen(
     BackHandler(enabled = page != null) { pageName = null }
 
     Scaffold(
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
+        snackbarHost = { com.souru.koyomi.ui.common.KoyomiSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(page?.titleRes ?: R.string.settings)) },
@@ -1079,7 +1080,7 @@ private fun DataSection(
 
     fun report(count: Int, doneRes: Int, failRes: Int) {
         scope.launch {
-            snackbarHostState.showSnackbar(
+            snackbarHostState.showMessage(
                 if (count >= 0) {
                     context.getString(doneRes, count)
                 } else {
