@@ -346,24 +346,6 @@ fun MonthScreen(
     BottomSheetScaffold(
         scaffoldState = rememberBottomSheetScaffoldState(),
         snackbarHost = { com.souru.koyomi.ui.common.KoyomiSnackbarHost(snackbarHostState) },
-                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                                        contentColor = androidx.compose.material3.SnackbarDefaults.actionColor,
-                                    ),
-                                ) { Text(visuals.copyLabel) }
-                                TextButton(
-                                    onClick = { data.performAction() },
-                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                                        contentColor = androidx.compose.material3.SnackbarDefaults.actionColor,
-                                    ),
-                                ) { Text(visuals.actionLabel) }
-                            }
-                        },
-                    ) { Text(visuals.message) }
-                } else {
-                    androidx.compose.material3.Snackbar(data)
-                }
-            }
-        },
         sheetPeekHeight = SheetPeekHeight,
         sheetDragHandle = {
             // Slim brand handle instead of the stock Material pill.
