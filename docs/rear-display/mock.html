@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Doto;src:url(doto.ttf)}
+:root{--bg:#0E0E0E;--lit:#F2711C;--ghost:rgba(242,113,28,.13);--sub:rgba(242,113,28,.45);--rule:rgba(242,113,28,.22);--inv:#0E0E0E}
+body.ember{--bg:#E0773A;--lit:#141414;--ghost:rgba(0,0,0,.11);--sub:rgba(0,0,0,.42);--rule:rgba(0,0,0,.18);--inv:#E0773A}
+html,body{margin:0;height:100%;background:#000}
+#s{position:relative;width:976px;height:596px;background:var(--bg);border-radius:72px;overflow:hidden;font-family:Doto,monospace;font-weight:700;color:var(--lit)}
+.a{position:absolute}
+canvas{display:block}
+.cap{font-size:15px;letter-spacing:4px;color:var(--sub)}
+.sq{display:inline-block;width:9px;height:9px;background:var(--lit);margin-right:8px;vertical-align:1px}
+.cal{display:grid;grid-template-columns:repeat(7,36px);row-gap:2px;font-size:21px;text-align:center}
+.cal div{height:30px;line-height:30px}
+.dim{color:var(--sub)}
+.today{background:var(--lit);color:var(--inv);border-radius:50%;width:30px;margin:0 auto}
+</style></head><body><div id="s">
+ <!-- camera zone (left) intentionally empty -->
+ <div class="a cap" style="left:372px;top:26px"><span class="sq"></span>KOYOMI</div>
+ <div class="a cap" style="right:44px;top:26px">REAR 01</div>
+ <canvas id="clk" class="a" style="left:368px;top:56px"></canvas>
+ <div class="a" style="left:372px;top:248px;width:560px;height:2px;background:var(--rule)"></div>
+ <div class="a" style="left:648px;top:268px;width:2px;height:280px;background:var(--rule)"></div>
+ <div class="a" id="date" style="left:372px;top:270px;font-size:38px;letter-spacing:1px"></div>
+ <div class="a" style="left:372px;top:330px;display:flex;align-items:center;gap:14px">
+   <canvas id="wx"></canvas>
+   <div><div id="temp" style="font-size:46px;line-height:1"></div><div class="dim" id="hl" style="font-size:17px;margin-top:4px"></div></div>
+ </div>
+ <div class="a dim" id="rain" style="left:372px;top:420px;font-size:19px"></div>
+ <div class="a" style="left:372px;top:470px;display:flex;align-items:center;gap:12px">
+   <span class="cap" style="letter-spacing:3px">BAT</span><canvas id="bat"></canvas><span id="pct" style="font-size:21px"></span>
+ </div>
+ <div class="a" style="left:672px;top:266px;width:262px">
+   <div style="display:flex;justify-content:space-between;align-items:center;font-size:22px;margin-bottom:6px">
+     <span class="dim">‹</span><span id="mon" style="letter-spacing:2px"></span><span class="dim">›</span></div>
+   <div class="cal" id="cal"></div>
+ </div>
+</div>
+<script>
+const D={0:['01110','10001','10011','10101','11001','10001','01110'],1:['00100','01100','00100','00100','00100','00100','01110'],2:['01110','10001','00001','00010','00100','01000','11111'],3:['11111','00010','00100','00010','00001','10001','01110'],4:['00010','00110','01010','10010','11111','00010','00010'],5:['11111','10000','11110','00001','00001','10001','01110'],6:['00110','01000','10000','11110','10001','10001','01110'],7:['11111','00001','00010','00100','01000','01000','01000'],8:['01110','10001','10001','01110','10001','10001','01110'],9:['01110','10001','10001','01111','00001','00010','01100']};
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
+function dots(cv,cols,p,noGhost){cv.width=cols.length*p;cv.height=cols[0].length*p;const g=cv.getContext('2d');cols.forEach((c,x)=>c.forEach((v,y)=>{if(!v&&noGhost)return;g.fillStyle=v?css('--lit'):css('--ghost');g.beginPath();g.arc(x*p+p/2,y*p+p/2,p*.42,0,7);g.fill()}));}
+function clockCols(t){const cols=[];for(const ch of t){if(ch===':'){cols.push([0,0,1,0,1,0,0]);cols.push(Array(7).fill(-1));continue}for(let x=0;x<5;x++)cols.push(D[ch].map(r=>+r[x]));cols.push(Array(7).fill(-1))}cols.pop();return cols.map(c=>c.map(v=>v===-1?0:v))}
+// 7x7 weather glyphs
+const WX={sun:['0001000','0100010','0011100','1011101','0011100','0100010','0001000'],cloud:['0000000','0011100','0111110','1111111','1111111','0000000','0000000'],rain:['0011100','0111110','1111111','0000000','0101010','1010100','0000000']};
+function render(state){
+  const s=state;
+  dots(document.getElementById('clk'),clockCols(s.time),22.3);
+  document.getElementById('date').textContent=s.date;
+  const g=WX[s.wx];dots(document.getElementById('wx'),g[0].split('').map((_,x)=>g.map(r=>+r[x])),9,true);
+  document.getElementById('temp').textContent=s.temp;
+  document.getElementById('hl').textContent=s.hl;
+  document.getElementById('rain').textContent=s.rain;
+  const n=Math.round(s.bat/10);dots(document.getElementById('bat'),Array.from({length:10},(_,i)=>[i<n?1:0]),15);
+  document.getElementById('pct').textContent=s.bat+'%';
+  document.getElementById('mon').textContent=s.mon;
+  const cal=document.getElementById('cal');cal.innerHTML='';
+  'SMTWTFS'.split('').forEach(w=>cal.insertAdjacentHTML('beforeend',`<div class="dim" style="font-size:16px">${w}</div>`));
+  for(let i=0;i<s.first;i++)cal.insertAdjacentHTML('beforeend','<div></div>');
+  for(let d=1;d<=s.days;d++){const col=(s.first+d-1)%7;cal.insertAdjacentHTML('beforeend',`<div class="${d===s.today?'today':(col===0||col===6)?'dim':''}">${d}</div>`)}
+}
+window.show=(theme,state)=>{document.body.className=theme;render(state)};
+</script></body></html>

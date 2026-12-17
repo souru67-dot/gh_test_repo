@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +43,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.souru.koyomi.R
-import com.souru.koyomi.data.holiday.JapaneseHolidays
+import com.souru.koyomi.data.holiday.Holidays
 import com.souru.koyomi.data.model.EventInstance
 import com.souru.koyomi.ui.theme.LocalCalendarColors
 import java.time.DayOfWeek
@@ -90,8 +89,18 @@ fun TimelineScreen(
                 WeekDayHeaderRow(days)
             }
             AllDayRow(days, state.eventsByDay, onEditEvent)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TimelineBody(days, state.eventsByDay, onEditEvent)
+            // Scroll edge, not a fixed rule: the line only appears once hours
+            // actually pass under the header.
+            val bodyScroll = rememberScrollState()
+            val edgeAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (bodyScroll.value > 0) 1f else 0f,
+                animationSpec = com.souru.koyomi.ui.common.Motion.fade,
+                label = "timeline-edge",
+            )
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = edgeAlpha),
+            )
+            TimelineBody(days, state.eventsByDay, onEditEvent, bodyScroll, compact = isWeek)
         }
     }
 }
@@ -125,10 +134,16 @@ private fun TimelineTopBar(
         )
         Spacer(modifier = Modifier.weight(1f))
         IconButton(onClick = onPrev) {
-            Icon(Icons.Filled.ChevronLeft, contentDescription = null)
+            Icon(
+                Icons.Filled.ChevronLeft,
+                contentDescription = stringResource(R.string.previous_period),
+            )
         }
         IconButton(onClick = onNext) {
-            Icon(Icons.Filled.ChevronRight, contentDescription = null)
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = stringResource(R.string.next_period),
+            )
         }
         IconButton(onClick = onToday) {
             Icon(
@@ -158,7 +173,7 @@ private fun WeekDayHeaderRow(days: List<LocalDate>) {
         Spacer(modifier = Modifier.width(44.dp)) // gutter for hour labels
         for (day in days) {
             val color = when {
-                JapaneseHolidays.isRedDay(day) -> calendarColors.sunday
+                Holidays.isRedDay(day) -> calendarColors.sunday
                 day.dayOfWeek == DayOfWeek.SATURDAY -> calendarColors.saturday
                 else -> MaterialTheme.colorScheme.onSurface
             }
@@ -197,6 +212,8 @@ private fun AllDayRow(
                 for (event in eventsByDay[day].orEmpty().filter { it.allDay }.take(3)) {
                     TimelineChip(
                         event = event,
+                        compact = true,
+                        roomForDetails = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 1.dp, vertical = 1.dp)
@@ -213,12 +230,14 @@ private fun TimelineBody(
     days: List<LocalDate>,
     eventsByDay: Map<LocalDate, List<EventInstance>>,
     onEditEvent: (Long, Long, Long) -> Unit,
+    scrollState: androidx.compose.foundation.ScrollState,
+    compact: Boolean,
 ) {
     val zone = ZoneId.systemDefault()
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         // Hour gutter
         Column(modifier = Modifier.width(44.dp)) {
@@ -240,6 +259,7 @@ private fun TimelineBody(
                 events = eventsByDay[day].orEmpty().filter { !it.allDay },
                 zone = zone,
                 onEditEvent = onEditEvent,
+                compact = compact,
                 modifier = Modifier
                     .weight(1f)
                     .height(HourHeight * 24),
@@ -254,6 +274,7 @@ private fun DayTimelineColumn(
     events: List<EventInstance>,
     zone: ZoneId,
     onEditEvent: (Long, Long, Long) -> Unit,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier) {
@@ -268,6 +289,18 @@ private fun DayTimelineColumn(
                     )
                 }
             }
+        }
+
+        // Current-time indicator on today's column.
+        if (day == LocalDate.now()) {
+            val now = java.time.LocalTime.now()
+            Box(
+                modifier = Modifier
+                    .offset(y = HourHeight * ((now.hour * 60 + now.minute) / 60f))
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(LocalCalendarColors.current.sunday),
+            )
         }
 
         for (positioned in assignLanes(events, day, zone)) {
@@ -287,6 +320,8 @@ private fun DayTimelineColumn(
             ) {
                 TimelineChip(
                     event = event,
+                    compact = compact,
+                    roomForDetails = heightMinutes >= 45,
                     modifier = Modifier
                         .fillMaxSize()
                         .clickable { onEditEvent(event.eventId, event.begin, event.end) },
@@ -337,24 +372,47 @@ private fun assignLanes(
 }
 
 @Composable
-private fun TimelineChip(event: EventInstance, modifier: Modifier = Modifier) {
-    val background = if (event.color != 0) Color(event.color) else MaterialTheme.colorScheme.primary
+private fun TimelineChip(
+    event: EventInstance,
+    compact: Boolean,
+    roomForDetails: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val background = com.souru.koyomi.ui.month.eventColor(event)
     val textColor = if (background.luminance() > 0.5f) {
         Color.Black.copy(alpha = 0.8f)
     } else {
         Color.White
     }
-    Box(
-        modifier = modifier.background(background.copy(alpha = 0.92f), RoundedCornerShape(4.dp)),
+    val timeFormatter = com.souru.koyomi.util.rememberDeviceTimeFormatter()
+    val zone = ZoneId.systemDefault()
+    Column(
+        modifier = modifier
+            .background(background.copy(alpha = 0.92f), RoundedCornerShape(if (compact) 4.dp else 8.dp))
+            .padding(horizontal = if (compact) 4.dp else 10.dp, vertical = if (compact) 2.dp else 6.dp),
     ) {
         Text(
             text = event.title.ifBlank { stringResource(R.string.untitled) },
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
+            fontSize = if (compact) 10.sp else 13.sp,
+            lineHeight = if (compact) 12.sp else 16.sp,
+            fontWeight = if (compact) null else androidx.compose.ui.text.font.FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             color = textColor,
         )
+        // The day view has room to say when (and where) at a glance.
+        if (!compact && roomForDetails) {
+            val start = Instant.ofEpochMilli(event.begin).atZone(zone).toLocalTime().format(timeFormatter)
+            val end = Instant.ofEpochMilli(event.end).atZone(zone).toLocalTime().format(timeFormatter)
+            val place = event.location?.takeIf { it.isNotBlank() }
+            Text(
+                text = if (place != null) "$start–$end · $place" else "$start–$end",
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = textColor.copy(alpha = 0.8f),
+            )
+        }
     }
 }

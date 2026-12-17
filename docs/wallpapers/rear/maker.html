@@ -1,0 +1,169 @@
+<title>こよみ壁紙メーカー</title>
+<meta name="claude:search" content="スマホのロック画面とホーム画面用の壁紙を作るツール。写真を選んでドラッグとズームで位置を決め、夜(黒×オレンジ)か橙(オレンジ×黒)の配色を選んで、1440×3120のPNGとして保存する。背面ディスプレイ用ミニアプリ KOYOMI REAR と同じ、細字の英字と細い線だけのミニマルなデザイン。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, quiet and exact
+   IDEA the KOYOMI REAR face carried onto the phone: huge thin numerals, one hairline, two colourways
+   PICTURE the live wallpaper in a phone outline, with the lock clock / icons ghosted on top
+   COLOUR night #0E0E0E + #F2711C, ember #E0773A + #141414; page ground follows the viewer theme
+   TYPE Inter 300 display, Inter 500/600 text
+   LAYOUT laptop: phone preview left, controls right; phone: preview first, controls under it */
+:root{color-scheme:light dark;--bg:light-dark(#F5F1EC,#0E0E0E);--ink:light-dark(#141414,#EEE7E0);--sub:light-dark(#6b625b,#9b928b);--line:light-dark(#ddd3ca,#2a2622);--acc:light-dark(#C95F22,#F2711C);--panel:light-dark(#fffaf5,#161412)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding-block:clamp(20px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font-weight:300;font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+.lead{color:var(--sub);margin:0 0 24px;max-width:60ch}
+.grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.phone{position:relative;width:100%;max-width:340px;margin:0 auto;aspect-ratio:1440/3120;border-radius:34px;overflow:hidden;box-shadow:0 0 0 1px var(--line);touch-action:none;cursor:grab;background:#000}
+.phone canvas{position:absolute;inset:0;width:100%;height:100%}
+.hint{font-size:13px;color:var(--sub);text-align:center;margin-top:10px}
+.panel{display:flex;flex-direction:column;gap:18px}
+.row{display:flex;flex-direction:column;gap:8px}
+.lbl{font-size:13px;font-weight:600;color:var(--sub)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;color:var(--ink);font:500 15px Inter,system-ui,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.file{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 15px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;width:100%;justify-content:center;min-height:52px;font-size:16px}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=text]{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
+.check{display:flex;gap:10px;align-items:center;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--acc)}
+.note{font-size:13px;color:var(--sub);margin:0}
+.msg{font-size:14px;min-height:1.4em;margin:0}
+.photoOnly[hidden]{display:none!important}
+#out[hidden]{display:none}
+#out{display:block;width:100%;max-width:240px;margin:8px auto 0;border-radius:16px}
+@media(max-width:720px){.grid{grid-template-columns:minmax(0,1fr)}.phone{max-width:300px}}
+</style>
+
+<div class="wrap">
+  <h1>こよみ壁紙メーカー</h1>
+  <p class="lead">背面アプリ KOYOMI REAR と揃えた壁紙を作ります。ロック画面は写真を入れられます。プレビューをドラッグすると写真が動きます。</p>
+  <div class="grid">
+    <div>
+      <div class="phone" id="phone"><canvas id="cv" width="1440" height="3120"></canvas><canvas id="ov" width="1440" height="3120"></canvas></div>
+      <p class="hint" id="hint">写真をドラッグして位置を調整</p>
+    </div>
+    <div class="panel">
+      <div class="row"><span class="lbl">画面</span>
+        <div class="seg" id="modeSeg"><button data-v="lock" aria-pressed="true">ロック画面</button><button data-v="home" aria-pressed="false">ホーム画面</button></div></div>
+      <div class="row"><span class="lbl">配色</span>
+        <div class="seg" id="themeSeg"><button data-v="night" aria-pressed="true">夜</button><button data-v="ember" aria-pressed="false">橙</button></div></div>
+      <div class="row photoOnly"><span class="lbl">写真</span>
+        <div class="file"><label class="btn" for="pick">写真を選ぶ</label><input id="pick" type="file" accept="image/*" hidden><span class="note" id="fname">未選択(見本の色面で表示中)</span></div></div>
+      <div class="row photoOnly"><span class="lbl">写真の色</span>
+        <div class="seg" id="toneSeg"><button data-v="color" aria-pressed="true">そのまま</button><button data-v="mono" aria-pressed="false">モノクロ</button><button data-v="duo" aria-pressed="false">2色</button></div></div>
+      <div class="row photoOnly"><label class="lbl" for="zoom">ズーム</label><input id="zoom" type="range" min="1" max="3" step="0.01" value="1"></div>
+      <div class="row photoOnly"><label class="lbl" for="dim">暗さ(時計を読みやすく)</label><input id="dim" type="range" min="0" max="0.6" step="0.01" value="0.25"></div>
+      <div class="row photoOnly"><label class="lbl" for="cap">写真の下の文字</label><input id="cap" type="text" maxlength="24" value="2026"></div>
+      <label class="check"><input id="guide" type="checkbox" checked>時計・通知・アイコンの位置を重ねて表示</label>
+      <button class="btn main" id="save">PNGで保存(1440×3120)</button>
+      <p class="msg" id="msg" role="status"></p>
+      <img id="out" alt="保存用の画像" hidden>
+      <p class="note">位置は、今の端末で実際に表示された位置を測って合わせてあります。重ねて表示される枠は確認用で、保存される画像には入りません。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const W=1440,H=3120,ORANGE='#F2711C';
+const TH={night:{bg:'#0E0E0E',fg:'#F2711C',sub:'rgba(242,113,28,.62)',line:'rgba(242,113,28,.30)',tint:'rgba(242,113,28,.07)',dark:[14,14,14],light:[242,113,28]},
+          ember:{bg:'#E0773A',fg:'#141414',sub:'rgba(20,20,20,.62)',line:'rgba(20,20,20,.25)',tint:'rgba(20,20,20,.07)',dark:[20,20,20],light:[245,214,190]}};
+// on-screen layout (from the device's screenshots), mapped back into the image
+const FIT=[1.04777,0,0,1.04777,-35.31,-59.66];
+const colX=[212,551,889,1228],rowY=[1018,1359,1700,2042],rowB=[872,1222,1563,1904,2236],colB=[42,380,718,1057,1396];
+const BAR={x:94,y:2262,w:1251,h:252},WIN={x:48,y:150,w:1342,h:1080};
+const S={mode:'lock',theme:'night',tone:'color',zoom:1,dim:.25,cap:'2026',ox:0,oy:0,img:null,proc:null,guide:true};
+const cv=document.getElementById('cv'),g=cv.getContext('2d'),ov=document.getElementById('ov'),og=ov.getContext('2d');
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function txt(c,t,x,y,size,col,align='left',weight=600,track=.16){c.save();c.font=`${weight} ${size}px Inter, system-ui, sans-serif`;c.fillStyle=col;c.textAlign=align;c.textBaseline='middle';if('letterSpacing' in c)c.letterSpacing=(size*track)+'px';c.fillText(t,x,y);c.restore();}
+function lPath(c,r){const x0=colB[0],x1=colB[3],x2=colB[1],y0=rowB[0],y1=rowB[1],y2=rowB[4];c.beginPath();c.moveTo(x0+r,y0);c.lineTo(x1-r,y0);c.arcTo(x1,y0,x1,y0+r,r);c.lineTo(x1,y1-r);c.arcTo(x1,y1,x1-r,y1,r);c.lineTo(x2+r,y1);c.arcTo(x2,y1,x2,y1+r,r);c.lineTo(x2,y2-r);c.arcTo(x2,y2,x2-r,y2,r);c.lineTo(x0+r,y2);c.arcTo(x0,y2,x0,y2-r,r);c.lineTo(x0,y0+r);c.arcTo(x0,y0,x0+r,y0,r);c.closePath();}
+function home(c,T){
+  c.fillStyle=T.line;c.fillRect(50,850,1340,2);                       // rule under the widget, as on the rear face
+  lPath(c,44);c.fillStyle=T.tint;c.fill();c.strokeStyle=T.line;c.lineWidth=1.5;c.stroke();   // folder zone
+  c.fillStyle=T.line;c.fillRect(BAR.x,BAR.y+BAR.h+22,BAR.w,2);       // under the 4x1 widget
+  c.fillStyle=T.line;c.fillRect(42,2690,1354,2);c.fillStyle=T.fg;c.fillRect(720-40,2689,80,4);   // dock shelf
+}
+function processed(T){
+  if(!S.img)return null;
+  const key=S.tone+S.theme;if(S.proc&&S.proc.key===key)return S.proc.c;
+  const sc=Math.min(1,2200/Math.max(S.img.naturalWidth,S.img.naturalHeight));
+  const c=document.createElement('canvas');c.width=Math.round(S.img.naturalWidth*sc);c.height=Math.round(S.img.naturalHeight*sc);
+  const x=c.getContext('2d');x.drawImage(S.img,0,0,c.width,c.height);
+  if(S.tone!=='color'){const d=x.getImageData(0,0,c.width,c.height),p=d.data,[a,b]=[T.dark,T.light];
+    for(let i=0;i<p.length;i+=4){const l=(p[i]*.299+p[i+1]*.587+p[i+2]*.114)/255;
+      if(S.tone==='mono'){const v=l*255;p[i]=p[i+1]=p[i+2]=v}else{p[i]=a[0]+(b[0]-a[0])*l;p[i+1]=a[1]+(b[1]-a[1])*l;p[i+2]=a[2]+(b[2]-a[2])*l}}
+    x.putImageData(d,0,0)}
+  S.proc={key,c};return c;
+}
+function lock(c,T){
+  c.save();rr(c,WIN.x,WIN.y,WIN.w,WIN.h,56);c.clip();
+  const p=processed(T);
+  if(p){const s=Math.max(WIN.w/p.width,WIN.h/p.height)*S.zoom,w=p.width*s,h=p.height*s;
+    const mx=(w-WIN.w)/2,my=(h-WIN.h)/2;S.ox=Math.max(-mx,Math.min(mx,S.ox));S.oy=Math.max(-my,Math.min(my,S.oy));
+    c.drawImage(p,WIN.x+(WIN.w-w)/2+S.ox,WIN.y+(WIN.h-h)/2+S.oy,w,h);
+    c.fillStyle=`rgba(0,0,0,${S.dim})`;c.fillRect(WIN.x,WIN.y,WIN.w,WIN.h);
+  }else{const gr=c.createLinearGradient(0,WIN.y,0,WIN.y+WIN.h);gr.addColorStop(0,T.tint);gr.addColorStop(1,T.line);c.fillStyle=gr;c.fillRect(WIN.x,WIN.y,WIN.w,WIN.h);}
+  c.restore();
+  txt(c,S.cap,WIN.x+WIN.w,WIN.y+WIN.h+52,26,T.sub,'right',500,.12);
+  c.fillStyle=T.line;c.fillRect(48,2215,1342,2);                       // where notifications stack from
+  c.strokeStyle=T.line;c.lineWidth=2;c.beginPath();c.arc(719,2384,122,0,7);c.stroke();   // fingerprint
+}
+function paint(c,showGuide){
+  const T=TH[S.theme];c.setTransform(1,0,0,1,0,0);c.fillStyle=T.bg;c.fillRect(0,0,W,H);
+  c.setTransform(...FIT);(S.mode==='home'?home:lock)(c,T);c.setTransform(1,0,0,1,0,0);
+}
+function guides(){
+  og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,W,H);if(!S.guide)return;
+  og.setTransform(...FIT);og.strokeStyle='rgba(255,255,255,.75)';og.fillStyle='rgba(255,255,255,.12)';og.lineWidth=3;og.setLineDash([14,10]);
+  if(S.mode==='lock'){
+    og.save();og.font='300 540px Inter, system-ui, sans-serif';og.textAlign='center';og.textBaseline='alphabetic';og.fillStyle='rgba(255,255,255,.55)';{const w=og.measureText('00:16').width,s=922/w;og.translate(719,813);og.scale(s,1);og.fillText('00:16',0,0);}og.restore();og.save();og.font='500 54px Inter, system-ui, sans-serif';og.textAlign='center';og.fillStyle='rgba(255,255,255,.55)';og.fillText('月 12月14日',719,345);og.restore();
+    rr(og,48,1957,1342,255,48);og.fill();og.stroke();
+    og.beginPath();og.arc(719,2384,60,0,7);og.stroke();
+    for(const x of [194,1246]){og.beginPath();og.arc(x,2931,58,0,7);og.stroke();}
+  }else{
+    rr(og,130,320,1168,560,20);og.stroke();
+    for(const y of rowY)for(const x of colX){rr(og,x-116,y-116,232,232,52);og.fill();og.stroke();}
+    rr(og,BAR.x,BAR.y,BAR.w,BAR.h,126);og.fill();og.stroke();
+    for(const x of colX){rr(og,x-119,2722,238,238,52);og.fill();og.stroke();}
+  }
+}
+function draw(){paint(g);guides();}
+// controls
+function seg(id,key,after){const el=document.getElementById(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(after)after();draw();});}
+seg('modeSeg','mode',()=>{document.querySelectorAll('.photoOnly').forEach(e=>e.hidden=S.mode!=='lock');document.getElementById('hint').hidden=S.mode!=='lock';});
+seg('themeSeg','theme');seg('toneSeg','tone');
+document.getElementById('zoom').addEventListener('input',e=>{S.zoom=+e.target.value;draw();});
+document.getElementById('dim').addEventListener('input',e=>{S.dim=+e.target.value;draw();});
+document.getElementById('cap').addEventListener('input',e=>{S.cap=e.target.value;draw();});
+document.getElementById('guide').addEventListener('change',e=>{S.guide=e.target.checked;guides();});
+document.getElementById('pick').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f),im=new Image();im.onload=()=>{S.img=im;S.proc=null;S.ox=S.oy=0;S.zoom=1;document.getElementById('zoom').value=1;document.getElementById('fname').textContent=f.name;draw();};
+  im.onerror=()=>{document.getElementById('msg').textContent='この写真は読み込めませんでした。別の写真を選んでください。'};im.src=url;});
+// drag to pan
+const ph=document.getElementById('phone');let drag=null;
+ph.addEventListener('pointerdown',e=>{if(S.mode!=='lock'||!S.img)return;drag={x:e.clientX,y:e.clientY,ox:S.ox,oy:S.oy};ph.setPointerCapture(e.pointerId);});
+ph.addEventListener('pointermove',e=>{if(!drag)return;const k=W/ph.clientWidth/FIT[0];S.ox=drag.ox+(e.clientX-drag.x)*k;S.oy=drag.oy+(e.clientY-drag.y)*k;draw();});
+ph.addEventListener('pointerup',()=>drag=null);ph.addEventListener('pointercancel',()=>drag=null);
+// save
+const msg=document.getElementById('msg'),out=document.getElementById('out');let dl=null;
+document.getElementById('save').addEventListener('click',async()=>{
+  const c=document.createElement('canvas');c.width=W;c.height=H;paint(c.getContext('2d'));
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const name=`koyomi-${S.mode}-${S.theme}.png`;
+  if(dl){try{await dl.save({filename:name,data:blob});msg.textContent='保存しました。端末の壁紙設定から選んでください。';out.hidden=true;return;}
+    catch(err){if(err&&err.code==='declined'){msg.textContent='保存をキャンセルしました。';return;}}}
+  out.src=URL.createObjectURL(blob);out.hidden=false;msg.textContent='下の画像を長押しして保存してください。';
+});
+window.__paint=(mode,theme)=>{S.mode=mode;S.theme=theme;const c=document.createElement('canvas');c.width=W;c.height=H;paint(c.getContext('2d'));return c.toDataURL('image/png');};
+document.fonts.load('600 26px Inter').catch(()=>{}).then(draw);draw();
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d;}).catch(()=>{});
+}
+</script>
