@@ -61,6 +61,12 @@ class ReminderReceiver : BroadcastReceiver() {
                     val begin = cursor.getLong(4)
                     markAlertDismissed(context, alertId)
                     if (!postedKeys.add(eventId xor begin)) continue
+                    // A moved (or deleted) event can leave its old alarm behind:
+                    // some calendar providers don't clear it when the start time
+                    // changes. Only remind about an occurrence that still exists
+                    // at this exact time, so a moved event never rings at its
+                    // old date/time.
+                    if (!occurrenceStillExists(context, eventId, begin)) continue
                     postNotification(
                         context = context,
                         eventId = eventId,
@@ -73,6 +79,27 @@ class ReminderReceiver : BroadcastReceiver() {
             }
         }
     }
+
+    /**
+     * True if [eventId] still has an occurrence starting at [begin] (deleted
+     * events drop out of Instances). On any query failure we err on the side
+     * of reminding.
+     */
+    private fun occurrenceStillExists(context: Context, eventId: Long, begin: Long): Boolean =
+        runCatching {
+            val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            // A day either side covers all-day occurrences (UTC midnights).
+            ContentUris.appendId(builder, begin - DAY_MS)
+            ContentUris.appendId(builder, begin + DAY_MS)
+            context.contentResolver.query(
+                builder.build(),
+                arrayOf(CalendarContract.Instances.EVENT_ID),
+                "${CalendarContract.Instances.EVENT_ID} = ? AND " +
+                    "${CalendarContract.Instances.BEGIN} = ?",
+                arrayOf(eventId.toString(), begin.toString()),
+                null,
+            )?.use { it.count > 0 } ?: true
+        }.getOrDefault(true)
 
     /** Marks the alert as dismissed so it is never re-broadcast into a notification. */
     private fun markAlertDismissed(context: Context, alertId: Long) {
@@ -142,5 +169,6 @@ class ReminderReceiver : BroadcastReceiver() {
 
     companion object {
         const val CHANNEL_ID = "reminders"
+        private const val DAY_MS = 86_400_000L
     }
 }
